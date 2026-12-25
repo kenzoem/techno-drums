@@ -284,6 +284,15 @@ const PRESET_CATEGORIES = [
           [0.9,0.5,0.9,0.5, 0.9,0.5,0.9,0.5, 0.9,0.5,0.9,0.5, 0.9,0.5,0.9,0.5],
         ],
       },
+      "Offbeat Acid": {
+        bpm: 136, meter: 16, voices: ["kick_909","hat_open","clap_808","zap_perc"],
+        pat: [
+          [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+          [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+          [0,0,0,0, 0.85,0,0,0, 0,0,0,0, 0.85,0,0,0.4],
+          [0,0.7,0,0.9, 0,0,0.6,0, 0.8,0,0,0.7, 0,0.9,0,0.5],
+        ],
+      },
       "Warehouse Drive": {
         bpm: 138, meter: 16, voices: ["kick_hard","hat_open","clap_808","hat_closed"],
         pat: [
@@ -291,6 +300,38 @@ const PRESET_CATEGORIES = [
           [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0.5],
           [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
           [1,0.6,0.4,0.8, 1,0.6,0.4,0.8, 1,0.6,0.4,0.8, 1,0.6,0.8,0.8],
+        ],
+      },
+    },
+  },
+  {
+    label: "Hard / Industrial",
+    items: {
+      "Industrial Stomp": {
+        bpm: 142, meter: 16, voices: ["kick_hard","snare_tight","rim_metal","hat_closed"],
+        pat: [
+          [1,0,0,0.4, 1,0,0,0, 1,0,0.5,0, 1,0,0,0.6],
+          [0,0,0,0, 1,0,0,0.5, 0,0,0,0, 1,0,0.7,0],
+          [0,0.6,0,0, 0,0,0.8,0, 0,0.6,0,0.9, 0,0,0,0.7],
+          [1,1,0.6,1, 0.6,1,1,0.6, 1,1,0.6,1, 0.6,1,1,0.8],
+        ],
+      },
+      "Schranz Pulse": {
+        bpm: 146, meter: 16, voices: ["kick_hard","hat_open","rim_metal","hat_closed"],
+        pat: [
+          [1,0,0.3,0, 1,0,0.3,0, 1,0,0.3,0, 1,0,0.3,0],
+          [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0.6],
+          [0,0.7,0,0.7, 0,0.7,0,0.9, 0,0.7,0,0.7, 0,0.7,0.8,0.9],
+          [1,0.8,1,0.8, 1,0.8,1,0.8, 1,0.8,1,0.8, 1,0.8,1,1],
+        ],
+      },
+      "Rumble Minimal": {
+        bpm: 134, meter: 16, voices: ["kick_sub","hat_open","tom_low","hat_closed"],
+        pat: [
+          [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+          [0,0,0.8,0, 0,0,0.8,0, 0,0,0.8,0, 0,0,0.8,0],
+          [0,0.4,0,0.6, 0,0.4,0,0.6, 0,0.4,0,0.6, 0,0.4,0.5,0.6],
+          [0.3,0,0.7,0, 0.3,0,0.7,0, 0.3,0,0.7,0, 0.3,0,0.7,0.4],
         ],
       },
     },
@@ -307,22 +348,31 @@ const PRESET_CATEGORIES = [
           [0.9,0,0.6,0, 0.9,0,0.6,0, 0.9,0,0.6,0, 0.9,0,0.6,0],
         ],
       },
-      "5/4 Pentagon (20 steps)": {
-        bpm: 128, meter: 20, voices: ["kick_909","hat_open","tom_low","hat_closed"],
+      "3/4 Waltz Tech (12)": {
+        bpm: 128, meter: 12, voices: ["kick_909","hat_open","rim_wood","hat_closed"],
         pat: [
-          [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
-          [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
-          [0,0,0,0.8, 0,0,0,0, 0,0.7,0,0, 1,0,0,0, 0,0.8,0,0],
-          [0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4],
+          [1,0,0,0, 1,0,0,0, 1,0,0,0],
+          [0,0,1,0, 0,0,1,0, 0,0,1,0],
+          [0,0,0,0, 0.85,0,0,0, 0,0,0.7,0],
+          [0.8,0.4,0.9,0.4, 0.8,0.4,0.9,0.4, 0.8,0.4,0.9,0.5],
         ],
       },
-      "7/8 Edge (14 steps)": {
+      "7/8 Edge (14)": {
         bpm: 130, meter: 14, voices: ["kick_hard","snare_tight","zap_perc","hat_closed"],
         pat: [
           [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0],
           [0,0,0,0, 1,0,0,0, 0,0,1,0, 0,0],
           [0,0,1,0, 0,0,1,0, 0,1,0,0, 0,1],
           [1,0.5,0.8,0.5, 1,0.5,0.8,0.5, 1,0.5,0.8,0.5, 1,0.6],
+        ],
+      },
+      "5/4 Pentagon (20)": {
+        bpm: 128, meter: 20, voices: ["kick_909","hat_open","tom_low","hat_closed"],
+        pat: [
+          [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+          [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+          [0,0,0,0.8, 0,0,0,0, 0,0.7,0,0, 1,0,0,0, 0,0.8,0,0],
+          [0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4, 0.9,0.4,0.8,0.4],
         ],
       },
     },
@@ -339,8 +389,40 @@ const PRESET_CATEGORIES = [
           [1,0,0.7,0.8, 0,0.7,0.9,0, 0.8,0.7,0,0.8, 1,0,0.8,0.8],
         ],
       },
-      "Minimal Hypno": {
-        bpm: 126, meter: 16, voices: ["kick_sub","hat_open","zap_perc","hat_closed"],
+      "UK Garage-ish": {
+        bpm: 133, meter: 16, voices: ["kick_sub","snare_tight","hat_open","hat_closed"],
+        pat: [
+          [1,0,0,0, 0,0,0,0.8, 0,0,1,0, 0,0,0,0],
+          [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0.6],
+          [0,0,1,0, 0,0,0.8,0, 0,0,1,0, 0,0,0.8,0],
+          [0,0.7,0,0.8, 0,0.7,0.9,0, 0.7,0,0.8,0, 0.7,0,0.9,0.6],
+        ],
+      },
+      "Electro Funk": {
+        bpm: 126, meter: 16, voices: ["kick_909","clap_808","zap_perc","hat_closed"],
+        pat: [
+          [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
+          [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+          [0,0,0.7,0, 0,0.6,0,0.8, 0,0,0,0.7, 0,0.8,0,0.6],
+          [0.9,0.5,0.8,0.5, 0.9,0.5,0.8,0.5, 0.9,0.5,0.8,0.5, 0.9,0.5,0.8,0.9],
+        ],
+      },
+    },
+  },
+  {
+    label: "Minimal / Dub",
+    items: {
+      "Dub Techno": {
+        bpm: 122, meter: 16, voices: ["kick_sub","hat_open","zap_perc","hat_closed"],
+        pat: [
+          [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+          [0,0,0.6,0, 0,0,0.6,0, 0,0,0.6,0, 0,0,0.6,0],
+          [0,0,0,0.8, 0,0,0,0, 0,0,0.7,0, 0,0,0,0.5],
+          [0.3,0.5,0.2,0.5, 0.3,0.5,0.2,0.5, 0.3,0.5,0.2,0.5, 0.3,0.5,0.2,0.6],
+        ],
+      },
+      "Hypnotic Pulse": {
+        bpm: 126, meter: 16, voices: ["kick_sub","hat_open","rim_wood","hat_closed"],
         pat: [
           [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0.5,0],
           [0,0,0,0, 0,0,0,0.8, 0,0,0,0, 0,0,0.8,0],
@@ -744,50 +826,170 @@ function syncInspector() {
   document.getElementById("trackLenSel").value = String(tr.steps.length);
 }
 
+const radarRipples = [];
+let lastRippleStep = -1;
+
 function drawRadar() {
   const canvas = document.getElementById("radar");
   const ctx = canvas.getContext("2d");
-  const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = w * 0.37;
+  const w = canvas.width, h = canvas.height;
+  const cx = w / 2, cy = h / 2;
+  const outerR = w * 0.42;
+  const innerR = w * 0.16;
+  const ringGap = (outerR - innerR) / 4;
+
   ctx.clearRect(0, 0, w, h);
 
-  ctx.strokeStyle = "#1d2638"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  // Outer dial ticks & subtle beat sectors
+  for (let i = 0; i < globalLen; i++) {
+    const a = -Math.PI / 2 + (Math.PI * 2 * i) / globalLen;
+    const isBeat = i % 4 === 0;
+    const r0 = isBeat ? innerR - 6 : outerR + 4;
+    const r1 = outerR + (isBeat ? 14 : 8);
+    ctx.strokeStyle = isBeat ? "rgba(130, 165, 220, 0.34)" : "rgba(130, 165, 220, 0.12)";
+    ctx.lineWidth = isBeat ? 1.8 : 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.stroke();
+  }
 
-  const anySolo = tracks.some(t => t.solo);
-  tracks.forEach((tr) => {
-    const audible = anySolo ? tr.solo : tr.enabled;
-    if (!audible) return;
-    const n = tr.steps.length;
-    const pts = [];
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (Math.PI * 2 * i) / n;
-      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, v: tr.steps[i], i });
-    }
-    const active = pts.filter(p => p.v > 0);
-    if (active.length >= 2) {
-      ctx.save(); ctx.strokeStyle = tr.color; ctx.globalAlpha = 0.72;
-      ctx.shadowColor = tr.color; ctx.shadowBlur = 14; ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      active.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-      ctx.closePath(); ctx.stroke(); ctx.restore();
-    }
-    active.forEach(p => {
-      const isNow = isPlaying && p.i === (currentStep % n);
-      ctx.save();
-      ctx.fillStyle = isNow ? "#ffffff" : tr.color;
-      ctx.shadowColor = tr.color; ctx.shadowBlur = isNow ? 22 : 12;
-      ctx.beginPath(); ctx.arc(p.x, p.y, (4 + p.v * 6) + (isNow ? 3 : 0), 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
-  });
-
+  // Sweep line angle
   const stepDur = (60.0 / bpm) / 4.0;
   const frac = isPlaying && audioCtx
     ? ((currentStep + Math.max(0, Math.min(1, 1 - (nextNoteTime - audioCtx.currentTime) / stepDur))) % globalLen) / globalLen
     : 0;
   const nAng = -Math.PI / 2 + Math.PI * 2 * frac;
-  ctx.save(); ctx.strokeStyle = "#f2f6ff"; ctx.shadowColor = "#7db8ff"; ctx.shadowBlur = 12; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(nAng) * (r - 6), cy + Math.sin(nAng) * (r - 6)); ctx.stroke(); ctx.restore();
+
+  // Sweep afterglow arc
+  if (isPlaying) {
+    const tail = 0.55;
+    const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+    grad.addColorStop(0, "rgba(56, 163, 255, 0.02)");
+    grad.addColorStop(1, "rgba(56, 163, 255, 0.16)");
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, outerR, nAng - tail, nAng);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Concentric rings + track polygons/nodes
+  const anySolo = tracks.some(t => t.solo);
+  tracks.forEach((tr, ti) => {
+    const r = outerR - ti * ringGap - ringGap * 0.45;
+    const audible = anySolo ? tr.solo : tr.enabled;
+
+    // Base ring track
+    ctx.strokeStyle = audible ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.03)";
+    ctx.lineWidth = ti === selectedTrack ? 2 : 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (!audible) return;
+    const n = tr.steps.length;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.PI * 2 * i) / n;
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, v: tr.steps[i], i, a });
+    }
+
+    // Trigger ripple once per step
+    if (isPlaying && currentStep !== lastRippleStep) {
+      tracks.forEach((tt, idx) => {
+        const rr = outerR - idx * ringGap - ringGap * 0.45;
+        const aud = anySolo ? tt.solo : tt.enabled;
+        const si = currentStep % tt.steps.length;
+        if (aud && tt.steps[si] > 0) {
+          const aa = -Math.PI / 2 + (Math.PI * 2 * si) / tt.steps.length;
+          radarRipples.push({
+            x: cx + Math.cos(aa) * rr,
+            y: cy + Math.sin(aa) * rr,
+            color: tt.color,
+            life: 1.0,
+          });
+        }
+      });
+      lastRippleStep = currentStep;
+    }
+
+    const active = pts.filter(p => p.v > 0);
+    if (active.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = tr.color;
+      ctx.globalAlpha = ti === selectedTrack ? 0.55 : 0.28;
+      ctx.lineWidth = ti === selectedTrack ? 2.2 : 1.4;
+      ctx.beginPath();
+      active.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    active.forEach(p => {
+      const isNow = isPlaying && p.i === (currentStep % n);
+      ctx.save();
+      ctx.fillStyle = isNow ? "#ffffff" : tr.color;
+      ctx.shadowColor = tr.color;
+      ctx.shadowBlur = isNow ? 20 : 10;
+      const rad = 3.5 + p.v * 5 + (isNow ? 3.5 : 0);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  });
+
+  // Update & draw ripples
+  for (let i = radarRipples.length - 1; i >= 0; i--) {
+    const rp = radarRipples[i];
+    rp.life -= 0.045;
+    if (rp.life <= 0) { radarRipples.splice(i, 1); continue; }
+    ctx.save();
+    ctx.strokeStyle = rp.color;
+    ctx.globalAlpha = rp.life * 0.7;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, (1 - rp.life) * 28 + 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sweep needle
+  ctx.save();
+  ctx.strokeStyle = "#f2f6ff";
+  ctx.shadowColor = "#7db8ff";
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx + Math.cos(nAng) * innerR, cy + Math.sin(nAng) * innerR);
+  ctx.lineTo(cx + Math.cos(nAng) * (outerR + 8), cy + Math.sin(nAng) * (outerR + 8));
+  ctx.stroke();
+  ctx.restore();
+
+  // Center core HUD
+  ctx.save();
+  ctx.fillStyle = "#0b101b";
+  ctx.strokeStyle = "rgba(130, 165, 220, 0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR - 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#eef3fb";
+  ctx.font = "800 38px Inter, system-ui, sans-serif";
+  ctx.fillText(String(bpm), cx, cy - 8);
+  ctx.fillStyle = "#7d8da8";
+  ctx.font = "700 13px Inter, system-ui, sans-serif";
+  ctx.fillText(`${globalLen} STEPS`, cx, cy + 20);
+  ctx.restore();
 
   requestAnimationFrame(drawRadar);
 }
