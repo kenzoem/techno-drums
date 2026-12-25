@@ -52,13 +52,19 @@
   button.play.running { background: #1f2d45; border-color: var(--accent); }
   button.rec { color: #ff9eb0; border-color: #5e2432; }
   button.rec.recording { background: var(--danger); color: #fff; border-color: #ff8fa3; animation: pulse 1s infinite; }
+  button.tap { border-color: #3a527a; color: #bfe0ff; }
   @keyframes pulse { 50% { opacity: 0.65; } }
   .bpm-ctrl { display: flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-size: 11px; }
   .bpm-ctrl button { padding: 4px 7px; }
+  #bpmVal {
+    cursor: ns-resize; padding: 4px 6px; border-radius: 6px;
+    background: #0d121d; border: 1px solid #222c42; min-width: 62px; text-align: center;
+    touch-action: none;
+  }
 
   /* Preset & Action Bar */
   .subtop {
-    display: grid; grid-template-columns: 1fr auto auto auto; gap: 5px; flex-shrink: 0;
+    display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 5px; flex-shrink: 0;
   }
   .subtop select { width: 100%; min-width: 0; }
 
@@ -73,7 +79,7 @@
     border: 1px solid #1b2438; border-radius: 12px;
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-  canvas { height: 100%; width: auto; max-width: 100%; aspect-ratio: 1 / 1; display: block; }
+  canvas { height: 100%; width: auto; max-width: 100%; aspect-ratio: 1 / 1; display: block; cursor: pointer; }
   .radar-badge {
     position: absolute; top: 8px; left: 10px;
     font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em;
@@ -87,10 +93,11 @@
   /* Tracks Grid */
   .sequencer {
     flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px;
+    touch-action: none;
   }
   .track-row {
     flex: 1; min-height: 0;
-    display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 5px;
+    display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 5px;
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 9px; padding: 4px 6px; align-items: center;
   }
@@ -118,7 +125,7 @@
   .cell.now { outline: 2px solid #ffffff; outline-offset: -1px; z-index: 2; }
   .cell .fill {
     position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-    transition: height 0.08s ease;
+    transition: height 0.06s ease; pointer-events: none;
   }
 
   /* Inspector Tabs Drawer */
@@ -134,7 +141,7 @@
   .panel.active { display: flex; }
 
   .ctrl {
-    display: flex; flex-direction: column; gap: 2px; min-width: 78px; flex: 1;
+    display: flex; flex-direction: column; gap: 2px; min-width: 76px; flex: 1;
   }
   .ctrl label {
     font-size: 9px; color: var(--muted); display: flex; justify-content: space-between;
@@ -164,9 +171,10 @@
     <div class="brand">TECHNO<span>PRO</span></div>
     <div class="transport">
       <div class="bpm-ctrl">
-        <button id="bpmMinus">-</button>
-        <span id="bpmVal">135 BPM</span>
-        <button id="bpmPlus">+</button>
+        <button id="bpmMinus" type="button">-</button>
+        <span id="bpmVal" title="上下ドラッグで変更 / ダブルタップで入力">135 BPM</span>
+        <button id="bpmPlus" type="button">+</button>
+        <button id="tapBtn" class="tap" type="button">TAP</button>
       </div>
       <select id="globalMeter" title="グローバル拍数">
         <option value="12">12 (3/4)</option>
@@ -174,24 +182,25 @@
         <option value="16" selected>16 (4/4)</option>
         <option value="20">20 (5/4)</option>
       </select>
-      <button id="velModeBtn" title="タップ時のベロシティモード">VEL:100</button>
-      <button id="recBtn" class="rec">REC</button>
-      <button id="playBtn" class="play">PLAY</button>
+      <button id="velModeBtn" type="button" title="タップ時のベロシティモード">VEL:100</button>
+      <button id="recBtn" class="rec" type="button">REC</button>
+      <button id="playBtn" class="play" type="button">PLAY</button>
     </div>
   </div>
 
   <!-- Preset Bar -->
   <div class="subtop">
     <select id="presetSel"></select>
-    <button id="saveSlotBtn">SAVE</button>
-    <button id="loadSlotBtn">LOAD</button>
-    <button id="clearBtn">CLEAR</button>
+    <button id="undoBtn" type="button" title="1手戻す">UNDO</button>
+    <button id="saveSlotBtn" type="button">SAVE</button>
+    <button id="loadSlotBtn" type="button">LOAD</button>
+    <button id="clearBtn" type="button">CLEAR</button>
   </div>
 
   <!-- Main Stage -->
   <div class="stage">
     <div class="radar-card">
-      <div class="radar-badge" id="radarBadge">16 STEPS · 4/4</div>
+      <div class="radar-badge" id="radarBadge">16 STEPS · TAP DOT</div>
       <canvas id="radar" width="760" height="760"></canvas>
       <div class="radar-status" id="statusTxt">READY</div>
     </div>
@@ -202,30 +211,33 @@
   <div class="drawer">
     <div class="tabs">
       <div class="tab-group">
-        <button class="tab active" data-tab="synth">SYNTH / VOICE</button>
-        <button class="tab" data-tab="fx">GROOVE / FX</button>
-        <button class="tab" data-tab="util">PATTERN / WAV</button>
+        <button class="tab active" data-tab="synth" type="button">SYNTH / VOICE</button>
+        <button class="tab" data-tab="fx" type="button">GROOVE / FX</button>
+        <button class="tab" data-tab="util" type="button">PATTERN / WAV</button>
       </div>
-      <span style="font-size:10px;color:var(--muted)" id="selTrackLabel">TRACK 1</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="allUnmuteBtn" type="button" style="padding:3px 7px;font-size:9px;">ALL ON</button>
+        <span style="font-size:10px;color:var(--muted)" id="selTrackLabel">TRACK 1</span>
+      </div>
     </div>
 
     <!-- Track Synth Panel -->
     <div class="panel active" id="panel-synth">
       <select id="voiceTypeSel" title="音色タイプ"></select>
-      <div class="ctrl"><label>VOL <span id="vVol">85</span></label><input id="sVol" type="range" min="0" max="1" step="0.01" /></div>
-      <div class="ctrl"><label>PAN <span id="vPan">0</span></label><input id="sPan" type="range" min="-1" max="1" step="0.05" /></div>
-      <div class="ctrl"><label>PITCH <span id="vPitch">1.0</span></label><input id="sPitch" type="range" min="0.5" max="2.0" step="0.02" /></div>
-      <div class="ctrl"><label>DECAY <span id="vDecay">1.0</span></label><input id="sDecay" type="range" min="0.2" max="2.2" step="0.05" /></div>
-      <div class="ctrl"><label>FILTER <span id="vFilt">12k</span></label><input id="sFilt" type="range" min="400" max="16000" step="100" /></div>
+      <div class="ctrl"><label>VOL <span id="vVol">85</span></label><input id="sVol" type="range" min="0" max="1" step="0.01" data-def="0.8" /></div>
+      <div class="ctrl"><label>PAN <span id="vPan">0</span></label><input id="sPan" type="range" min="-1" max="1" step="0.05" data-def="0" /></div>
+      <div class="ctrl"><label>PITCH <span id="vPitch">1.0</span></label><input id="sPitch" type="range" min="0.5" max="2.0" step="0.02" data-def="1" /></div>
+      <div class="ctrl"><label>DECAY <span id="vDecay">1.0</span></label><input id="sDecay" type="range" min="0.2" max="2.2" step="0.05" data-def="1" /></div>
+      <div class="ctrl"><label>FILTER <span id="vFilt">12k</span></label><input id="sFilt" type="range" min="400" max="16000" step="100" data-def="12000" /></div>
     </div>
 
     <!-- Global Groove & FX Panel -->
     <div class="panel" id="panel-fx">
-      <div class="ctrl"><label>SWING <span id="vSwing">0%</span></label><input id="sSwing" type="range" min="0" max="0.55" step="0.01" value="0" /></div>
-      <div class="ctrl"><label>HUMAN <span id="vHuman">0%</span></label><input id="sHuman" type="range" min="0" max="1" step="0.05" value="0" /></div>
-      <div class="ctrl"><label>DRIVE <span id="vDrive">12</span></label><input id="sDrive" type="range" min="0" max="100" step="1" value="12" /></div>
-      <div class="ctrl"><label>REVERB <span id="vRev">18%</span></label><input id="sRev" type="range" min="0" max="0.8" step="0.02" value="0.18" /></div>
-      <div class="ctrl"><label>MASTER <span id="vMaster">85</span></label><input id="sMaster" type="range" min="0" max="1" step="0.01" value="0.85" /></div>
+      <div class="ctrl"><label>SWING <span id="vSwing">0%</span></label><input id="sSwing" type="range" min="0" max="0.55" step="0.01" value="0" data-def="0" /></div>
+      <div class="ctrl"><label>HUMAN <span id="vHuman">0%</span></label><input id="sHuman" type="range" min="0" max="1" step="0.05" value="0" data-def="0" /></div>
+      <div class="ctrl"><label>DRIVE <span id="vDrive">12</span></label><input id="sDrive" type="range" min="0" max="100" step="1" value="12" data-def="12" /></div>
+      <div class="ctrl"><label>REVERB <span id="vRev">18%</span></label><input id="sRev" type="range" min="0" max="0.8" step="0.02" value="0.18" data-def="0.18" /></div>
+      <div class="ctrl"><label>MASTER <span id="vMaster">85</span></label><input id="sMaster" type="range" min="0" max="1" step="0.01" value="0.85" data-def="0.85" /></div>
     </div>
 
     <!-- Pattern & WAV Panel -->
@@ -237,12 +249,12 @@
         <option value="16" selected>LEN 16</option>
         <option value="20">LEN 20</option>
       </select>
-      <button id="randBtn">RANDOM</button>
-      <button id="euclidBtn">EUCLID</button>
-      <button id="rotLBtn">SHIFT ◀</button>
-      <button id="rotRBtn">SHIFT ▶</button>
+      <button id="randBtn" type="button">RANDOM</button>
+      <button id="euclidBtn" type="button">EUCLID</button>
+      <button id="rotLBtn" type="button">SHIFT ◀</button>
+      <button id="rotRBtn" type="button">SHIFT ▶</button>
       <label class="file-btn">WAV LOAD<input type="file" id="wavInput" accept="audio/*" /></label>
-      <button id="wavClearBtn">WAV RESET</button>
+      <button id="wavClearBtn" type="button">WAV RESET</button>
     </div>
   </div>
 </div>
@@ -433,7 +445,6 @@ const PRESET_CATEGORIES = [
     },
   },
 ];
-
 const PRESET_MAP = Object.assign({}, ...PRESET_CATEGORIES.map(c => c.items));
 
 // State
@@ -446,8 +457,13 @@ let revAmt = 0.18;
 let masterVol = 0.85;
 let isPlaying = false;
 let selectedTrack = 0;
-let velWrite = 1.0; // cycles 1.0 -> 0.65 -> 0.35
+let velWrite = 1.0;
 let currentPreset = "BLANK (初期・空白)";
+let undoSnapshot = null;
+
+// Drag-paint state
+let isPainting = false;
+let paintTargetVal = 1.0;
 
 let tracks = Array.from({ length: 4 }, (_, i) => ({
   id: i,
@@ -465,22 +481,45 @@ let tracks = Array.from({ length: 4 }, (_, i) => ({
   customName: null,
 }));
 
+function saveUndo() {
+  undoSnapshot = {
+    bpm, globalLen,
+    tracks: tracks.map(t => ({
+      voice: t.voice, enabled: t.enabled, solo: t.solo,
+      steps: t.steps.slice(),
+    })),
+  };
+}
+
+function doUndo() {
+  if (!undoSnapshot) return setStatus("NO UNDO");
+  setBpm(undoSnapshot.bpm);
+  globalLen = undoSnapshot.globalLen;
+  document.getElementById("globalMeter").value = String(globalLen);
+  undoSnapshot.tracks.forEach((st, i) => {
+    tracks[i].voice = st.voice;
+    tracks[i].enabled = st.enabled;
+    tracks[i].solo = st.solo;
+    tracks[i].steps = st.steps.slice();
+  });
+  undoSnapshot = null;
+  syncInspector();
+  renderTracks();
+  setStatus("UNDONE");
+}
+
+function setBpm(v) {
+  bpm = Math.max(50, Math.min(240, Math.round(v)));
+  document.getElementById("bpmVal").textContent = `${bpm} BPM`;
+}
+
 // Audio Engine
-let audioCtx = null;
-let masterGain = null;
-let shaper = null;
-let revGain = null;
-let convolver = null;
-let mediaDest = null;
-let mediaRecorder = null;
-let recChunks = [];
-let nextNoteTime = 0;
-let currentStep = 0;
-let schedulerId = null;
+let audioCtx = null, masterGain = null, shaper = null, revGain = null, convolver = null;
+let mediaDest = null, mediaRecorder = null, recChunks = [];
+let nextNoteTime = 0, currentStep = 0, schedulerId = null;
 
 function makeDriveCurve(amount) {
-  const k = amount * 2.2;
-  const n = 256, curve = new Float32Array(n);
+  const k = amount * 2.2, n = 256, curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const x = (i * 2) / n - 1;
     curve[i] = k === 0 ? x : ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
@@ -493,9 +532,7 @@ function makeReverbIR(ctx, dur = 1.4, decay = 2.6) {
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
     const ch = buf.getChannelData(c);
-    for (let i = 0; i < len; i++) {
-      ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
-    }
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
   }
   return buf;
 }
@@ -504,25 +541,16 @@ function ensureAudio() {
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     audioCtx = new Ctx();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = masterVol;
-
-    shaper = audioCtx.createWaveShaper();
-    shaper.curve = makeDriveCurve(driveAmt);
-    shaper.oversample = "2x";
-
-    convolver = audioCtx.createConvolver();
-    convolver.buffer = makeReverbIR(audioCtx);
-    revGain = audioCtx.createGain();
-    revGain.gain.value = revAmt;
-
+    masterGain = audioCtx.createGain(); masterGain.gain.value = masterVol;
+    shaper = audioCtx.createWaveShaper(); shaper.curve = makeDriveCurve(driveAmt); shaper.oversample = "2x";
+    convolver = audioCtx.createConvolver(); convolver.buffer = makeReverbIR(audioCtx);
+    revGain = audioCtx.createGain(); revGain.gain.value = revAmt;
     mediaDest = audioCtx.createMediaStreamDestination();
 
     shaper.connect(masterGain);
     shaper.connect(convolver);
     convolver.connect(revGain);
     revGain.connect(masterGain);
-
     masterGain.connect(audioCtx.destination);
     masterGain.connect(mediaDest);
   }
@@ -532,124 +560,85 @@ function ensureAudio() {
 function playSynthVoice(tr, time, vel) {
   const out = audioCtx.createGain();
   const filt = audioCtx.createBiquadFilter();
-  filt.type = "lowpass";
-  filt.frequency.setValueAtTime(tr.filter, time);
-
-  const pan = audioCtx.createStereoPanner();
-  pan.pan.setValueAtTime(tr.pan, time);
-
-  const v = Math.max(0.05, Math.min(1, vel)) * tr.vol;
-  out.gain.setValueAtTime(v, time);
-  filt.connect(pan);
-  pan.connect(out);
-  out.connect(shaper);
+  filt.type = "lowpass"; filt.frequency.setValueAtTime(tr.filter, time);
+  const pan = audioCtx.createStereoPanner(); pan.pan.setValueAtTime(tr.pan, time);
+  out.gain.setValueAtTime(Math.max(0.05, Math.min(1, vel)) * tr.vol, time);
+  filt.connect(pan); pan.connect(out); out.connect(shaper);
 
   if (tr.customBuffer) {
     const src = audioCtx.createBufferSource();
-    src.buffer = tr.customBuffer;
-    src.playbackRate.setValueAtTime(tr.pitch, time);
-    src.connect(filt);
-    src.start(time);
-    return;
+    src.buffer = tr.customBuffer; src.playbackRate.setValueAtTime(tr.pitch, time);
+    src.connect(filt); src.start(time); return;
   }
 
-  const p = tr.pitch, d = tr.decay;
-  const id = tr.voice;
-
+  const p = tr.pitch, d = tr.decay, id = tr.voice;
   if (id.startsWith("kick")) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     const f0 = id === "kick_hard" ? 190 : id === "kick_sub" ? 115 : 150;
     const f1 = id === "kick_sub" ? 36 : 48;
     const dur = (id === "kick_sub" ? 0.42 : 0.28) * d;
     osc.frequency.setValueAtTime(f0 * p, time);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * p), time + 0.09);
-    g.gain.setValueAtTime(1.1, time);
-    g.gain.exponentialRampToValueAtTime(0.001, time + dur);
-    osc.connect(g); g.connect(filt);
-    osc.start(time); osc.stop(time + dur + 0.02);
+    g.gain.setValueAtTime(1.1, time); g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + dur + 0.02);
   } else if (id.startsWith("snare") || id === "clap_808") {
     const dur = (id === "snare_tight" ? 0.12 : 0.22) * d;
     const nBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
-    const ch = nBuf.getChannelData(0);
-    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    const ch = nBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     const n = audioCtx.createBufferSource(); n.buffer = nBuf;
     const hp = audioCtx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = id === "clap_808" ? 1400 * p : 1900 * p;
     const g = audioCtx.createGain();
     if (id === "clap_808") {
-      g.gain.setValueAtTime(0.9, time);
-      g.gain.setValueAtTime(0.2, time + 0.012);
-      g.gain.setValueAtTime(0.85, time + 0.022);
-      g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      g.gain.setValueAtTime(0.9, time); g.gain.setValueAtTime(0.2, time + 0.012);
+      g.gain.setValueAtTime(0.85, time + 0.022); g.gain.exponentialRampToValueAtTime(0.001, time + dur);
     } else {
-      g.gain.setValueAtTime(0.95, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      g.gain.setValueAtTime(0.95, time); g.gain.exponentialRampToValueAtTime(0.001, time + dur);
     }
     n.connect(hp); hp.connect(g); g.connect(filt); n.start(time);
     if (id.startsWith("snare")) {
-      const osc = audioCtx.createOscillator();
-      const og = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(195 * p, time);
+      const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+      osc.type = "triangle"; osc.frequency.setValueAtTime(195 * p, time);
       osc.frequency.exponentialRampToValueAtTime(110 * p, time + 0.08);
-      og.gain.setValueAtTime(0.55, time);
-      og.gain.exponentialRampToValueAtTime(0.001, time + 0.11 * d);
-      osc.connect(og); og.connect(filt);
-      osc.start(time); osc.stop(time + 0.12 * d);
+      og.gain.setValueAtTime(0.55, time); og.gain.exponentialRampToValueAtTime(0.001, time + 0.11 * d);
+      osc.connect(og); og.connect(filt); osc.start(time); osc.stop(time + 0.12 * d);
     }
   } else if (id.startsWith("hat")) {
     const isOpen = id === "hat_open";
     const dur = (isOpen ? 0.34 : 0.065) * d;
     const nBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
-    const ch = nBuf.getChannelData(0);
-    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    const ch = nBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     const n = audioCtx.createBufferSource(); n.buffer = nBuf;
     const hp = audioCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = (isOpen ? 6500 : 8200) * p;
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(isOpen ? 0.55 : 0.48, time);
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(isOpen ? 0.55 : 0.48, time);
     g.gain.exponentialRampToValueAtTime(0.001, time + dur);
     n.connect(hp); hp.connect(g); g.connect(filt); n.start(time);
   } else if (id.startsWith("rim")) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = id === "rim_metal" ? "square" : "triangle";
     osc.frequency.setValueAtTime((id === "rim_metal" ? 1320 : 620) * p, time);
     osc.frequency.exponentialRampToValueAtTime(220 * p, time + 0.045 * d);
-    g.gain.setValueAtTime(0.65, time);
-    g.gain.exponentialRampToValueAtTime(0.001, time + 0.075 * d);
-    osc.connect(g); g.connect(filt);
-    osc.start(time); osc.stop(time + 0.08 * d);
+    g.gain.setValueAtTime(0.65, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.075 * d);
+    osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.08 * d);
   } else if (id === "tom_low") {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.frequency.setValueAtTime(140 * p, time);
     osc.frequency.exponentialRampToValueAtTime(68 * p, time + 0.18 * d);
-    g.gain.setValueAtTime(0.85, time);
-    g.gain.exponentialRampToValueAtTime(0.001, time + 0.24 * d);
-    osc.connect(g); g.connect(filt);
-    osc.start(time); osc.stop(time + 0.25 * d);
+    g.gain.setValueAtTime(0.85, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.24 * d);
+    osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.25 * d);
   } else {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(980 * p, time);
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = "sawtooth"; osc.frequency.setValueAtTime(980 * p, time);
     osc.frequency.exponentialRampToValueAtTime(190 * p, time + 0.1 * d);
-    g.gain.setValueAtTime(0.45, time);
-    g.gain.exponentialRampToValueAtTime(0.001, time + 0.11 * d);
-    osc.connect(g); g.connect(filt);
-    osc.start(time); osc.stop(time + 0.12 * d);
+    g.gain.setValueAtTime(0.45, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.11 * d);
+    osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.12 * d);
   }
 }
 
 function scheduler() {
-  const lookahead = 0.12;
-  const baseDur = (60.0 / bpm) / 4.0;
+  const lookahead = 0.12, baseDur = (60.0 / bpm) / 4.0;
   const anySolo = tracks.some(t => t.solo);
-
   while (nextNoteTime < audioCtx.currentTime + lookahead) {
-    const isOff = currentStep % 2 === 1;
-    const swingOffset = isOff ? baseDur * swing * 0.5 : 0;
-
+    const swingOffset = (currentStep % 2 === 1) ? baseDur * swing * 0.5 : 0;
     tracks.forEach(tr => {
       const audible = anySolo ? tr.solo : tr.enabled;
       const idx = currentStep % tr.steps.length;
@@ -660,7 +649,6 @@ function scheduler() {
         playSynthVoice(tr, Math.max(audioCtx.currentTime, nextNoteTime + swingOffset + jit), vJit);
       }
     });
-
     highlightNow(currentStep);
     nextNoteTime += baseDur;
     currentStep = (currentStep + 1) % globalLen;
@@ -672,17 +660,12 @@ function togglePlay() {
   isPlaying = !isPlaying;
   const btn = document.getElementById("playBtn");
   if (isPlaying) {
-    currentStep = 0;
-    nextNoteTime = audioCtx.currentTime + 0.03;
+    currentStep = 0; nextNoteTime = audioCtx.currentTime + 0.03;
     schedulerId = setInterval(scheduler, 25);
-    btn.textContent = "STOP";
-    btn.classList.add("running");
-    setStatus("PLAYING");
+    btn.textContent = "STOP"; btn.classList.add("running"); setStatus("PLAYING");
   } else {
     clearInterval(schedulerId);
-    btn.textContent = "PLAY";
-    btn.classList.remove("running");
-    setStatus("STOPPED");
+    btn.textContent = "PLAY"; btn.classList.remove("running"); setStatus("STOPPED");
   }
 }
 
@@ -690,10 +673,7 @@ function toggleRec() {
   ensureAudio();
   const btn = document.getElementById("recBtn");
   if (mediaRecorder && mediaRecorder.state === "recording") {
-    mediaRecorder.stop();
-    btn.textContent = "REC";
-    btn.classList.remove("recording");
-    return;
+    mediaRecorder.stop(); btn.textContent = "REC"; btn.classList.remove("recording"); return;
   }
   recChunks = [];
   mediaRecorder = new MediaRecorder(mediaDest.stream);
@@ -707,13 +687,10 @@ function toggleRec() {
     setStatus("REC SAVED");
   };
   mediaRecorder.start();
-  btn.textContent = "STOP REC";
-  btn.classList.add("recording");
-  setStatus("RECORDING...");
+  btn.textContent = "STOP REC"; btn.classList.add("recording"); setStatus("RECORDING...");
 }
 
 function setStatus(txt) { document.getElementById("statusTxt").textContent = txt; }
-
 function resizeArray(arr, len) {
   const out = new Array(len).fill(0);
   for (let i = 0; i < len; i++) out[i] = arr[i % arr.length] || 0;
@@ -721,31 +698,29 @@ function resizeArray(arr, len) {
 }
 
 function applyPreset(name) {
-  const p = PRESET_MAP[name];
-  if (!p) return;
-  currentPreset = name;
-  bpm = p.bpm;
-  globalLen = p.meter;
-  document.getElementById("bpmVal").textContent = `${bpm} BPM`;
+  const p = PRESET_MAP[name]; if (!p) return;
+  saveUndo();
+  currentPreset = name; setBpm(p.bpm); globalLen = p.meter;
   document.getElementById("globalMeter").value = String(globalLen);
-  document.getElementById("radarBadge").textContent = `${globalLen} STEPS`;
+  document.getElementById("radarBadge").textContent = `${globalLen} STEPS · TAP DOT`;
   tracks.forEach((tr, i) => {
-    tr.voice = p.voices[i];
-    tr.customBuffer = null;
+    tr.voice = p.voices[i]; tr.customBuffer = null; tr.customName = null;
     tr.steps = resizeArray(p.pat[i], globalLen);
   });
-  currentStep %= globalLen;
-  syncInspector();
-  renderTracks();
-  setStatus(`PRESET: ${name}`);
+  currentStep %= globalLen; syncInspector(); renderTracks(); setStatus(`PRESET: ${name}`);
 }
 
 function highlightNow(step) {
   document.querySelectorAll(".cell").forEach(el => {
-    const ti = Number(el.dataset.tr);
-    const si = Number(el.dataset.step);
+    const ti = Number(el.dataset.tr), si = Number(el.dataset.step);
     el.classList.toggle("now", si === (step % tracks[ti].steps.length));
   });
+}
+
+function updateCellVisual(cell, tr, val) {
+  const fill = cell.querySelector(".fill");
+  fill.style.background = tr.enabled ? tr.color : "#465169";
+  fill.style.height = val > 0 ? `${Math.round(val * 100)}%` : "0%";
 }
 
 function renderTracks() {
@@ -760,26 +735,23 @@ function renderTracks() {
     head.className = "t-head";
     head.onclick = () => { selectedTrack = ti; syncInspector(); renderTracks(); };
     const nameEl = document.createElement("div");
-    nameEl.className = "t-name";
-    nameEl.style.color = tr.color;
+    nameEl.className = "t-name"; nameEl.style.color = tr.color;
     nameEl.textContent = tr.customName ? `WAV:${tr.customName}` : tr.voice.split("_")[0].toUpperCase();
 
-    const btns = document.createElement("div");
-    btns.className = "t-btns";
+    const btns = document.createElement("div"); btns.className = "t-btns";
     const mBtn = document.createElement("div");
     mBtn.className = "t-mini" + (tr.enabled ? " on" : "");
     if (tr.enabled) mBtn.style.background = tr.color;
     mBtn.textContent = "M";
-    mBtn.onclick = (e) => { e.stopPropagation(); tr.enabled = !tr.enabled; renderTracks(); };
+    mBtn.onclick = e => { e.stopPropagation(); tr.enabled = !tr.enabled; renderTracks(); };
 
     const sBtn = document.createElement("div");
     sBtn.className = "t-mini" + (tr.solo ? " on" : "");
     if (tr.solo) sBtn.style.background = "#ffffff";
     sBtn.textContent = "S";
-    sBtn.onclick = (e) => { e.stopPropagation(); tr.solo = !tr.solo; renderTracks(); };
+    sBtn.onclick = e => { e.stopPropagation(); tr.solo = !tr.solo; renderTracks(); };
 
-    btns.append(mBtn, sBtn);
-    head.append(nameEl, btns);
+    btns.append(mBtn, sBtn); head.append(nameEl, btns);
 
     const grid = document.createElement("div");
     grid.className = "grid";
@@ -788,222 +760,195 @@ function renderTracks() {
     tr.steps.forEach((val, si) => {
       const cell = document.createElement("div");
       cell.className = "cell" + (si % 4 === 0 ? " beat-start" : "");
-      cell.dataset.tr = ti;
-      cell.dataset.step = si;
-      const fill = document.createElement("div");
-      fill.className = "fill";
-      fill.style.background = tr.enabled ? tr.color : "#465169";
-      fill.style.height = val > 0 ? `${Math.round(val * 100)}%` : "0%";
+      cell.dataset.tr = ti; cell.dataset.step = si;
+      const fill = document.createElement("div"); fill.className = "fill";
       cell.appendChild(fill);
-      cell.onclick = () => {
+      updateCellVisual(cell, tr, val);
+
+      cell.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        saveUndo();
         selectedTrack = ti;
-        tr.steps[si] = tr.steps[si] > 0 ? 0 : velWrite;
+        paintTargetVal = tr.steps[si] > 0 ? 0 : velWrite;
+        tr.steps[si] = paintTargetVal;
+        isPainting = true;
+        updateCellVisual(cell, tr, paintTargetVal);
         syncInspector();
-        renderTracks();
-      };
+        document.querySelectorAll(".track-row").forEach((r, idx) => r.classList.toggle("selected", idx === selectedTrack));
+      });
       grid.appendChild(cell);
     });
 
-    row.append(head, grid);
-    wrap.appendChild(row);
+    row.append(head, grid); wrap.appendChild(row);
   });
 }
+
+// Pointer drag painting across cells
+window.addEventListener("pointermove", e => {
+  if (!isPainting) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const cell = el?.closest?.(".cell");
+  if (!cell) return;
+  const ti = Number(cell.dataset.tr), si = Number(cell.dataset.step);
+  if (tracks[ti].steps[si] !== paintTargetVal) {
+    tracks[ti].steps[si] = paintTargetVal;
+    updateCellVisual(cell, tracks[ti], paintTargetVal);
+  }
+});
+window.addEventListener("pointerup", () => { isPainting = false; });
+window.addEventListener("pointercancel", () => { isPainting = false; });
 
 function syncInspector() {
   const tr = tracks[selectedTrack];
   document.getElementById("selTrackLabel").textContent = `TRACK ${selectedTrack + 1}`;
   document.getElementById("voiceTypeSel").value = tr.voice;
-  document.getElementById("sVol").value = tr.vol;
-  document.getElementById("vVol").textContent = Math.round(tr.vol * 100);
-  document.getElementById("sPan").value = tr.pan;
-  document.getElementById("vPan").textContent = tr.pan.toFixed(1);
-  document.getElementById("sPitch").value = tr.pitch;
-  document.getElementById("vPitch").textContent = tr.pitch.toFixed(2);
-  document.getElementById("sDecay").value = tr.decay;
-  document.getElementById("vDecay").textContent = tr.decay.toFixed(1);
+  document.getElementById("sVol").value = tr.vol; document.getElementById("vVol").textContent = Math.round(tr.vol * 100);
+  document.getElementById("sPan").value = tr.pan; document.getElementById("vPan").textContent = tr.pan.toFixed(1);
+  document.getElementById("sPitch").value = tr.pitch; document.getElementById("vPitch").textContent = tr.pitch.toFixed(2);
+  document.getElementById("sDecay").value = tr.decay; document.getElementById("vDecay").textContent = tr.decay.toFixed(1);
   document.getElementById("sFilt").value = tr.filter;
   document.getElementById("vFilt").textContent = tr.filter >= 1000 ? `${(tr.filter / 1000).toFixed(1)}k` : tr.filter;
   document.getElementById("trackLenSel").value = String(tr.steps.length);
 }
 
+// Refined Radar + Tap to toggle
 const radarRipples = [];
 let lastRippleStep = -1;
+const radarCanvas = document.getElementById("radar");
+
+radarCanvas.addEventListener("click", e => {
+  const rect = radarCanvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (radarCanvas.width / rect.width);
+  const y = (e.clientY - rect.top) * (radarCanvas.height / rect.height);
+  const w = radarCanvas.width, cx = w / 2, cy = radarCanvas.height / 2;
+  const outerR = w * 0.42, innerR = w * 0.16, ringGap = (outerR - innerR) / 4;
+  const dx = x - cx, dy = y - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist < innerR || dist > outerR + 18) return;
+
+  // Find nearest ring/track
+  let bestTi = 0, bestDiff = Infinity;
+  tracks.forEach((_, ti) => {
+    const r = outerR - ti * ringGap - ringGap * 0.45;
+    const d = Math.abs(dist - r);
+    if (d < bestDiff) { bestDiff = d; bestTi = ti; }
+  });
+  const tr = tracks[bestTi];
+  let ang = Math.atan2(dy, dx) + Math.PI / 2;
+  if (ang < 0) ang += Math.PI * 2;
+  const si = Math.round((ang / (Math.PI * 2)) * tr.steps.length) % tr.steps.length;
+
+  saveUndo();
+  selectedTrack = bestTi;
+  tr.steps[si] = tr.steps[si] > 0 ? 0 : velWrite;
+  syncInspector(); renderTracks();
+});
 
 function drawRadar() {
-  const canvas = document.getElementById("radar");
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width, h = canvas.height;
-  const cx = w / 2, cy = h / 2;
-  const outerR = w * 0.42;
-  const innerR = w * 0.16;
+  const ctx = radarCanvas.getContext("2d");
+  const w = radarCanvas.width, h = radarCanvas.height;
+  const cx = w / 2, cy = h / 2, outerR = w * 0.42, innerR = w * 0.16;
   const ringGap = (outerR - innerR) / 4;
-
   ctx.clearRect(0, 0, w, h);
 
-  // Outer dial ticks & subtle beat sectors
   for (let i = 0; i < globalLen; i++) {
     const a = -Math.PI / 2 + (Math.PI * 2 * i) / globalLen;
     const isBeat = i % 4 === 0;
-    const r0 = isBeat ? innerR - 6 : outerR + 4;
-    const r1 = outerR + (isBeat ? 14 : 8);
+    const r0 = isBeat ? innerR - 6 : outerR + 4, r1 = outerR + (isBeat ? 14 : 8);
     ctx.strokeStyle = isBeat ? "rgba(130, 165, 220, 0.34)" : "rgba(130, 165, 220, 0.12)";
     ctx.lineWidth = isBeat ? 1.8 : 1;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
   }
 
-  // Sweep line angle
   const stepDur = (60.0 / bpm) / 4.0;
   const frac = isPlaying && audioCtx
     ? ((currentStep + Math.max(0, Math.min(1, 1 - (nextNoteTime - audioCtx.currentTime) / stepDur))) % globalLen) / globalLen
     : 0;
   const nAng = -Math.PI / 2 + Math.PI * 2 * frac;
 
-  // Sweep afterglow arc
   if (isPlaying) {
-    const tail = 0.55;
     const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
     grad.addColorStop(0, "rgba(56, 163, 255, 0.02)");
     grad.addColorStop(1, "rgba(56, 163, 255, 0.16)");
-    ctx.save();
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, outerR, nAng - tail, nAng);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    ctx.save(); ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, outerR, nAng - 0.55, nAng); ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  // Concentric rings + track polygons/nodes
   const anySolo = tracks.some(t => t.solo);
+  if (isPlaying && currentStep !== lastRippleStep) {
+    tracks.forEach((tt, idx) => {
+      const rr = outerR - idx * ringGap - ringGap * 0.45;
+      const aud = anySolo ? tt.solo : tt.enabled;
+      const si = currentStep % tt.steps.length;
+      if (aud && tt.steps[si] > 0) {
+        const aa = -Math.PI / 2 + (Math.PI * 2 * si) / tt.steps.length;
+        radarRipples.push({ x: cx + Math.cos(aa) * rr, y: cy + Math.sin(aa) * rr, color: tt.color, life: 1.0 });
+      }
+    });
+    lastRippleStep = currentStep;
+  }
+
   tracks.forEach((tr, ti) => {
     const r = outerR - ti * ringGap - ringGap * 0.45;
     const audible = anySolo ? tr.solo : tr.enabled;
-
-    // Base ring track
     ctx.strokeStyle = audible ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.03)";
     ctx.lineWidth = ti === selectedTrack ? 2 : 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     if (!audible) return;
-    const n = tr.steps.length;
-    const pts = [];
+
+    const n = tr.steps.length, pts = [];
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.PI * 2 * i) / n;
-      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, v: tr.steps[i], i, a });
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, v: tr.steps[i], i });
     }
-
-    // Trigger ripple once per step
-    if (isPlaying && currentStep !== lastRippleStep) {
-      tracks.forEach((tt, idx) => {
-        const rr = outerR - idx * ringGap - ringGap * 0.45;
-        const aud = anySolo ? tt.solo : tt.enabled;
-        const si = currentStep % tt.steps.length;
-        if (aud && tt.steps[si] > 0) {
-          const aa = -Math.PI / 2 + (Math.PI * 2 * si) / tt.steps.length;
-          radarRipples.push({
-            x: cx + Math.cos(aa) * rr,
-            y: cy + Math.sin(aa) * rr,
-            color: tt.color,
-            life: 1.0,
-          });
-        }
-      });
-      lastRippleStep = currentStep;
-    }
-
     const active = pts.filter(p => p.v > 0);
     if (active.length >= 2) {
-      ctx.save();
-      ctx.strokeStyle = tr.color;
+      ctx.save(); ctx.strokeStyle = tr.color;
       ctx.globalAlpha = ti === selectedTrack ? 0.55 : 0.28;
       ctx.lineWidth = ti === selectedTrack ? 2.2 : 1.4;
-      ctx.beginPath();
-      active.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
+      ctx.beginPath(); active.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.closePath(); ctx.stroke(); ctx.restore();
     }
-
     active.forEach(p => {
       const isNow = isPlaying && p.i === (currentStep % n);
-      ctx.save();
-      ctx.fillStyle = isNow ? "#ffffff" : tr.color;
-      ctx.shadowColor = tr.color;
-      ctx.shadowBlur = isNow ? 20 : 10;
-      const rad = 3.5 + p.v * 5 + (isNow ? 3.5 : 0);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      ctx.save(); ctx.fillStyle = isNow ? "#ffffff" : tr.color;
+      ctx.shadowColor = tr.color; ctx.shadowBlur = isNow ? 20 : 10;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.5 + p.v * 5 + (isNow ? 3.5 : 0), 0, Math.PI * 2);
+      ctx.fill(); ctx.restore();
     });
   });
 
-  // Update & draw ripples
   for (let i = radarRipples.length - 1; i >= 0; i--) {
-    const rp = radarRipples[i];
-    rp.life -= 0.045;
+    const rp = radarRipples[i]; rp.life -= 0.045;
     if (rp.life <= 0) { radarRipples.splice(i, 1); continue; }
-    ctx.save();
-    ctx.strokeStyle = rp.color;
-    ctx.globalAlpha = rp.life * 0.7;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(rp.x, rp.y, (1 - rp.life) * 28 + 6, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    ctx.save(); ctx.strokeStyle = rp.color; ctx.globalAlpha = rp.life * 0.7; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, (1 - rp.life) * 28 + 6, 0, Math.PI * 2);
+    ctx.stroke(); ctx.restore();
   }
 
-  // Sweep needle
-  ctx.save();
-  ctx.strokeStyle = "#f2f6ff";
-  ctx.shadowColor = "#7db8ff";
-  ctx.shadowBlur = 12;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx + Math.cos(nAng) * innerR, cy + Math.sin(nAng) * innerR);
+  ctx.save(); ctx.strokeStyle = "#f2f6ff"; ctx.shadowColor = "#7db8ff"; ctx.shadowBlur = 12; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx + Math.cos(nAng) * innerR, cy + Math.sin(nAng) * innerR);
   ctx.lineTo(cx + Math.cos(nAng) * (outerR + 8), cy + Math.sin(nAng) * (outerR + 8));
-  ctx.stroke();
-  ctx.restore();
+  ctx.stroke(); ctx.restore();
 
-  // Center core HUD
-  ctx.save();
-  ctx.fillStyle = "#0b101b";
-  ctx.strokeStyle = "rgba(130, 165, 220, 0.28)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, innerR - 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#eef3fb";
-  ctx.font = "800 38px Inter, system-ui, sans-serif";
-  ctx.fillText(String(bpm), cx, cy - 8);
-  ctx.fillStyle = "#7d8da8";
-  ctx.font = "700 13px Inter, system-ui, sans-serif";
-  ctx.fillText(`${globalLen} STEPS`, cx, cy + 20);
-  ctx.restore();
+  ctx.save(); ctx.fillStyle = "#0b101b"; ctx.strokeStyle = "rgba(130, 165, 220, 0.28)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, innerR - 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#eef3fb";
+  ctx.font = "800 38px Inter, system-ui, sans-serif"; ctx.fillText(String(bpm), cx, cy - 8);
+  ctx.fillStyle = "#7d8da8"; ctx.font = "700 13px Inter, system-ui, sans-serif";
+  ctx.fillText(`${globalLen} STEPS`, cx, cy + 20); ctx.restore();
 
   requestAnimationFrame(drawRadar);
 }
 
-// Init UI Controls
+// Init Presets & Voices
 const presetSel = document.getElementById("presetSel");
 PRESET_CATEGORIES.forEach(cat => {
-  const og = document.createElement("optgroup");
-  og.label = cat.label;
+  const og = document.createElement("optgroup"); og.label = cat.label;
   Object.keys(cat.items).forEach(name => {
-    const o = document.createElement("option");
-    o.value = name; o.textContent = name;
-    if (name === currentPreset) o.selected = true;
-    og.appendChild(o);
+    const o = document.createElement("option"); o.value = name; o.textContent = name;
+    if (name === currentPreset) o.selected = true; og.appendChild(o);
   });
   presetSel.appendChild(og);
 });
@@ -1011,15 +956,55 @@ presetSel.onchange = e => applyPreset(e.target.value);
 
 const voiceTypeSel = document.getElementById("voiceTypeSel");
 VOICE_LIB.forEach(v => {
-  const o = document.createElement("option");
-  o.value = v.id; o.textContent = v.label;
+  const o = document.createElement("option"); o.value = v.id; o.textContent = v.label;
   voiceTypeSel.appendChild(o);
 });
 voiceTypeSel.onchange = e => {
+  saveUndo();
   tracks[selectedTrack].voice = e.target.value;
-  tracks[selectedTrack].customBuffer = null;
-  tracks[selectedTrack].customName = null;
+  tracks[selectedTrack].customBuffer = null; tracks[selectedTrack].customName = null;
   renderTracks();
+};
+
+// BPM Hold Repeat / Scrub / Direct Input / TAP
+function bindHold(btn, delta) {
+  let t = null, iv = null;
+  const stop = () => { clearTimeout(t); clearInterval(iv); };
+  btn.addEventListener("pointerdown", () => {
+    setBpm(bpm + delta);
+    t = setTimeout(() => { iv = setInterval(() => setBpm(bpm + delta), 55); }, 300);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
+}
+bindHold(document.getElementById("bpmMinus"), -1);
+bindHold(document.getElementById("bpmPlus"), +1);
+
+const bpmEl = document.getElementById("bpmVal");
+let dragStartY = null, dragStartBpm = bpm;
+bpmEl.addEventListener("pointerdown", e => {
+  dragStartY = e.clientY; dragStartBpm = bpm; bpmEl.setPointerCapture(e.pointerId);
+});
+bpmEl.addEventListener("pointermove", e => {
+  if (dragStartY === null) return;
+  setBpm(dragStartBpm + (dragStartY - e.clientY) * 0.45);
+});
+bpmEl.addEventListener("pointerup", () => { dragStartY = null; });
+bpmEl.addEventListener("dblclick", () => {
+  const raw = prompt("BPM (50-240)", String(bpm));
+  if (raw !== null && raw.trim() !== "") setBpm(Number(raw));
+});
+
+const tapTimes = [];
+document.getElementById("tapBtn").onclick = () => {
+  const now = performance.now();
+  if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes.length = 0;
+  tapTimes.push(now);
+  if (tapTimes.length > 6) tapTimes.shift();
+  if (tapTimes.length >= 2) {
+    const diffs = tapTimes.slice(1).map((t, i) => t - tapTimes[i]);
+    setBpm(60000 / (diffs.reduce((a, b) => a + b, 0) / diffs.length));
+  }
+  setStatus("TAP TEMPO");
 };
 
 // Tabs
@@ -1035,12 +1020,16 @@ document.querySelectorAll(".tab").forEach(btn => {
 // Transport & Actions
 document.getElementById("playBtn").onclick = togglePlay;
 document.getElementById("recBtn").onclick = toggleRec;
-document.getElementById("bpmMinus").onclick = () => { bpm = Math.max(50, bpm - 1); document.getElementById("bpmVal").textContent = `${bpm} BPM`; };
-document.getElementById("bpmPlus").onclick = () => { bpm = Math.min(240, bpm + 1); document.getElementById("bpmVal").textContent = `${bpm} BPM`; };
+document.getElementById("undoBtn").onclick = doUndo;
+document.getElementById("allUnmuteBtn").onclick = () => {
+  tracks.forEach(t => { t.enabled = true; t.solo = false; });
+  renderTracks(); setStatus("ALL ON");
+};
 document.getElementById("globalMeter").onchange = e => {
+  saveUndo();
   globalLen = Number(e.target.value);
   tracks.forEach(tr => tr.steps = resizeArray(tr.steps, globalLen));
-  document.getElementById("radarBadge").textContent = `${globalLen} STEPS`;
+  document.getElementById("radarBadge").textContent = `${globalLen} STEPS · TAP DOT`;
   syncInspector(); renderTracks();
 };
 document.getElementById("velModeBtn").onclick = () => {
@@ -1048,6 +1037,7 @@ document.getElementById("velModeBtn").onclick = () => {
   document.getElementById("velModeBtn").textContent = `VEL:${Math.round(velWrite * 100)}`;
 };
 document.getElementById("clearBtn").onclick = () => {
+  saveUndo();
   tracks.forEach(t => t.steps = new Array(t.steps.length).fill(0));
   renderTracks(); setStatus("CLEARED");
 };
@@ -1061,22 +1051,28 @@ document.getElementById("saveSlotBtn").onclick = () => {
 document.getElementById("loadSlotBtn").onclick = () => {
   const raw = localStorage.getItem("techno_drums_slot1");
   if (!raw) return setStatus("NO SAVED DATA");
+  saveUndo();
   const d = JSON.parse(raw);
-  bpm = d.bpm; globalLen = d.globalLen; swing = d.swing; humanize = d.humanize; driveAmt = d.driveAmt; revAmt = d.revAmt; masterVol = d.masterVol;
+  setBpm(d.bpm); globalLen = d.globalLen; swing = d.swing; humanize = d.humanize; driveAmt = d.driveAmt; revAmt = d.revAmt; masterVol = d.masterVol;
   d.tracks.forEach((nt, i) => Object.assign(tracks[i], nt, { customBuffer: null, customName: null }));
-  document.getElementById("bpmVal").textContent = `${bpm} BPM`;
   document.getElementById("globalMeter").value = String(globalLen);
   syncInspector(); renderTracks(); setStatus("LOADED SLOT 1");
 };
 
-// Synth Sliders
+// Synth & FX Sliders + Double-click Reset
+document.querySelectorAll('input[type="range"][data-def]').forEach(el => {
+  el.addEventListener("dblclick", () => {
+    el.value = el.dataset.def;
+    el.dispatchEvent(new Event("input"));
+  });
+});
+
 document.getElementById("sVol").oninput = e => { tracks[selectedTrack].vol = Number(e.target.value); syncInspector(); };
 document.getElementById("sPan").oninput = e => { tracks[selectedTrack].pan = Number(e.target.value); syncInspector(); };
 document.getElementById("sPitch").oninput = e => { tracks[selectedTrack].pitch = Number(e.target.value); syncInspector(); };
 document.getElementById("sDecay").oninput = e => { tracks[selectedTrack].decay = Number(e.target.value); syncInspector(); };
 document.getElementById("sFilt").oninput = e => { tracks[selectedTrack].filter = Number(e.target.value); syncInspector(); };
 
-// FX Sliders
 document.getElementById("sSwing").oninput = e => { swing = Number(e.target.value); document.getElementById("vSwing").textContent = `${Math.round(swing * 100)}%`; };
 document.getElementById("sHuman").oninput = e => { humanize = Number(e.target.value); document.getElementById("vHuman").textContent = `${Math.round(humanize * 100)}%`; };
 document.getElementById("sDrive").oninput = e => { driveAmt = Number(e.target.value); document.getElementById("vDrive").textContent = driveAmt; if (shaper) shaper.curve = makeDriveCurve(driveAmt); };
@@ -1085,37 +1081,34 @@ document.getElementById("sMaster").oninput = e => { masterVol = Number(e.target.
 
 // Pattern Utilities
 document.getElementById("trackLenSel").onchange = e => {
+  saveUndo();
   tracks[selectedTrack].steps = resizeArray(tracks[selectedTrack].steps, Number(e.target.value));
   renderTracks();
 };
 document.getElementById("randBtn").onclick = () => {
+  saveUndo();
   const tr = tracks[selectedTrack];
   tr.steps = tr.steps.map(() => Math.random() < 0.35 ? (Math.random() < 0.4 ? 0.6 : 1.0) : 0);
   renderTracks(); setStatus(`RANDOM T${selectedTrack + 1}`);
 };
 document.getElementById("euclidBtn").onclick = () => {
+  saveUndo();
   const tr = tracks[selectedTrack];
   const n = tr.steps.length, k = Math.max(2, Math.round(n * 0.31));
   tr.steps = Array.from({ length: n }, (_, i) => ((i * k) % n) < k ? 1 : 0);
   renderTracks(); setStatus(`EUCLID ${k}/${n}`);
 };
-document.getElementById("rotLBtn").onclick = () => {
-  const s = tracks[selectedTrack].steps; s.push(s.shift()); renderTracks();
-};
-document.getElementById("rotRBtn").onclick = () => {
-  const s = tracks[selectedTrack].steps; s.unshift(s.pop()); renderTracks();
-};
+document.getElementById("rotLBtn").onclick = () => { saveUndo(); const s = tracks[selectedTrack].steps; s.push(s.shift()); renderTracks(); };
+document.getElementById("rotRBtn").onclick = () => { saveUndo(); const s = tracks[selectedTrack].steps; s.unshift(s.pop()); renderTracks(); };
 document.getElementById("wavInput").onchange = async e => {
-  const file = e.target.files?.[0];
-  if (!file) return;
+  const file = e.target.files?.[0]; if (!file) return;
   ensureAudio();
   tracks[selectedTrack].customBuffer = await audioCtx.decodeAudioData(await file.arrayBuffer());
   tracks[selectedTrack].customName = file.name.slice(0, 6);
   renderTracks(); setStatus(`WAV -> T${selectedTrack + 1}`);
 };
 document.getElementById("wavClearBtn").onclick = () => {
-  tracks[selectedTrack].customBuffer = null;
-  tracks[selectedTrack].customName = null;
+  tracks[selectedTrack].customBuffer = null; tracks[selectedTrack].customName = null;
   renderTracks(); setStatus(`WAV RESET T${selectedTrack + 1}`);
 };
 
