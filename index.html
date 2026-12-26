@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#080a0f" />
 <link rel="manifest" href="./manifest.webmanifest" />
-<title>TECHNOPRO</title>
+<title>TECHNO PRO FREE</title>
 <style>
   :root {
     --bg: #080a0f;
@@ -169,7 +169,7 @@
 <div class="app">
   <!-- Top Bar -->
   <div class="topbar">
-    <div class="brand">TECHNO<span>PRO</span></div>
+    <div class="brand">TECHNO<span>PRO</span> <span style="font-size:10px;opacity:.8">FREE</span></div>
     <div class="transport">
       <div class="bpm-ctrl">
         <button id="bpmMinus" type="button">-</button>
@@ -1265,6 +1265,15 @@ drawRadar();
 
   document.querySelectorAll(".bank-btn")[0]?.style && (document.querySelectorAll(".bank-btn")[0].style.borderColor = "var(--accent)");
   window.addEventListener("pagehide", () => saveBank(activeBank));
+  if ("serviceWorker" in navigator) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      setStatus("UPDATED - RELOADING");
+      location.reload();
+    });
+  }
 })();
 </script>
 </body>
