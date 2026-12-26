@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
@@ -197,6 +197,15 @@
     <button id="loadSlotBtn" type="button">LOAD</button>
     <button id="clearBtn" type="button">CLEAR</button>
   </div>
+  <div class="subtop" style="grid-template-columns:repeat(4,1fr) auto auto auto;">
+    <button type="button" class="bank-btn" data-bank="0">PAT A</button>
+    <button type="button" class="bank-btn" data-bank="1">PAT B</button>
+    <button type="button" class="bank-btn" data-bank="2">PAT C</button>
+    <button type="button" class="bank-btn" data-bank="3">PAT D</button>
+    <button type="button" id="chainBtn" title="A→B→C→D 循環">CHAIN:OFF</button>
+    <button type="button" id="shareUrlBtn" title="パターンURLをコピー">SHARE</button>
+    <a id="tipLink" href="#tip" style="display:inline-flex;align-items:center;padding:5px 8px;border:1px solid var(--border);border-radius:7px;font-size:10px;font-weight:700;color:var(--muted);text-decoration:none;">TIP</a>
+  </div>
 
   <!-- Main Stage -->
   <div class="stage">
@@ -276,6 +285,10 @@ const VOICE_LIB = [
   { id: "rim_metal",  label: "RIM · Metallic" },
   { id: "tom_low",    label: "TOM · Low" },
   { id: "zap_perc",   label: "PERC · FM Zap" },
+  { id: "acid_303",   label: "BASS · Acid 303" },
+  { id: "sub_bass",   label: "BASS · Sub Pulse" },
+  { id: "crash_909",  label: "CYM · Crash 909" },
+  { id: "metal_hit",  label: "PERC · Metal Hit" },
 ];
 
 const BLANK = () => [
@@ -626,6 +639,32 @@ function playSynthVoice(tr, time, vel) {
     osc.frequency.exponentialRampToValueAtTime(68 * p, time + 0.18 * d);
     g.gain.setValueAtTime(0.85, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.24 * d);
     osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.25 * d);
+  } else if (id === "acid_303") {
+    const osc = audioCtx.createOscillator(), flt = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    osc.type = "sawtooth"; osc.frequency.setValueAtTime(65.4 * p, time);
+    flt.type = "lowpass"; flt.Q.value = 11; flt.frequency.setValueAtTime(320 * p, time);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(180, tr.filter * 0.65), time + 0.08 * d);
+    g.gain.setValueAtTime(0.65, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.24 * d);
+    osc.connect(flt); flt.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.26 * d);
+  } else if (id === "sub_bass") {
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = "sine"; osc.frequency.setValueAtTime(55 * p, time);
+    g.gain.setValueAtTime(0.95, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.36 * d);
+    osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.38 * d);
+  } else if (id === "crash_909") {
+    const dur = 0.85 * d, nBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+    const ch = nBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    const n = audioCtx.createBufferSource(); n.buffer = nBuf;
+    const hp = audioCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 4200 * p;
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(0.45, time); g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    n.connect(hp); hp.connect(g); g.connect(filt); n.start(time);
+  } else if (id === "metal_hit") {
+    [1, 1.41, 1.73].forEach((m, idx) => {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = idx === 0 ? "square" : "triangle"; osc.frequency.setValueAtTime(410 * m * p, time);
+      g.gain.setValueAtTime(0.28 / (idx + 1), time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.14 * d);
+      osc.connect(g); g.connect(filt); osc.start(time); osc.stop(time + 0.15 * d);
+    });
   } else {
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = "sawtooth"; osc.frequency.setValueAtTime(980 * p, time);
@@ -1122,6 +1161,102 @@ if ("serviceWorker" in navigator) {
 syncInspector();
 renderTracks();
 drawRadar();
+(() => {
+  const BANK_KEY = "technopro_free_banks_v1";
+  let activeBank = 0, chainMode = false, chainStepCount = 0;
+  const cloneTracks = () => tracks.map(t => ({ voice: t.voice, enabled: t.enabled, solo: t.solo, steps: t.steps.slice() }));
+  const banks = [null, null, null, null];
+
+  function saveBank(idx) {
+    banks[idx] = { bpm, globalLen, tracks: cloneTracks() };
+    try { localStorage.setItem(BANK_KEY, JSON.stringify(banks)); } catch (_) {}
+  }
+  function loadBank(idx) {
+    activeBank = idx;
+    const b = banks[idx];
+    if (b) {
+      setBpm(b.bpm); globalLen = b.globalLen;
+      document.getElementById("globalMeter").value = String(globalLen);
+      b.tracks.forEach((st, i) => {
+        if (!tracks[i]) return;
+        tracks[i].voice = st.voice; tracks[i].enabled = st.enabled; tracks[i].solo = st.solo;
+        tracks[i].steps = st.steps.slice();
+      });
+    } else {
+      saveBank(idx);
+    }
+    document.querySelectorAll(".bank-btn").forEach((el, i) => {
+      el.style.borderColor = i === activeBank ? "var(--accent)" : "";
+      el.style.color = i === activeBank ? "#fff" : "";
+    });
+    if (typeof syncInspector === "function") syncInspector();
+    if (typeof renderTracks === "function") renderTracks();
+    setStatus("BANK " + ["A","B","C","D"][idx]);
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(BANK_KEY) || "null");
+    if (Array.isArray(saved)) saved.forEach((v, i) => { if (v) banks[i] = v; });
+  } catch (_) {}
+
+  document.querySelectorAll(".bank-btn").forEach(btn => {
+    btn.addEventListener("click", () => { saveBank(activeBank); loadBank(Number(btn.dataset.bank)); });
+  });
+
+  const chainBtn = document.getElementById("chainBtn");
+  chainBtn?.addEventListener("click", () => {
+    chainMode = !chainMode;
+    chainBtn.textContent = chainMode ? "CHAIN:ON" : "CHAIN:OFF";
+    chainBtn.style.borderColor = chainMode ? "var(--ok)" : "";
+  });
+
+  // 1ループ完了時にチェーン進行（既存 scheduler をラップ）
+  const origScheduler = window.scheduler;
+  if (typeof scheduler === "function") {
+    const baseSched = scheduler;
+    scheduler = function() {
+      const prevStep = currentStep;
+      baseSched();
+      if (chainMode && isPlaying && prevStep === globalLen - 1 && currentStep === 0) {
+        chainStepCount = (chainStepCount + 1) % 2;
+        if (chainStepCount === 0) {
+          saveBank(activeBank);
+          loadBank((activeBank + 1) % 4);
+        }
+      }
+    };
+  }
+
+  // URL共有（#p=Base64）
+  document.getElementById("shareUrlBtn")?.addEventListener("click", async () => {
+    const payload = { b: bpm, m: globalLen, t: tracks.map(t => [t.voice, t.steps]) };
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    const url = ${location.origin}#p=;
+    try { await navigator.clipboard.writeText(url); setStatus("URL COPIED"); }
+    catch (_) { prompt("Share URL", url); }
+  });
+
+  if (location.hash.startsWith("#p=")) {
+    try {
+      const data = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+      if (data.b) setBpm(data.b);
+      if (data.m) { globalLen = data.m; document.getElementById("globalMeter").value = String(globalLen); }
+      if (Array.isArray(data.t)) data.t.forEach(([v, s], i) => {
+        if (!tracks[i]) return;
+        tracks[i].voice = v; tracks[i].steps = resizeArray(s, globalLen);
+      });
+      renderTracks(); setStatus("LOADED FROM URL");
+    } catch (_) {}
+  }
+
+  // 支援導線（まずは外部リンク設定前のプレースホルダ）
+  document.getElementById("tipLink")?.addEventListener("click", e => {
+    e.preventDefault();
+    setStatus("TIP LINK: BOOTH/NOTE URL SET LATER");
+  });
+
+  document.querySelectorAll(".bank-btn")[0]?.style && (document.querySelectorAll(".bank-btn")[0].style.borderColor = "var(--accent)");
+})();
 </script>
 </body>
 </html>
