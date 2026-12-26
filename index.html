@@ -1231,7 +1231,7 @@ drawRadar();
   document.getElementById("shareUrlBtn")?.addEventListener("click", async () => {
     const payload = { b: bpm, m: globalLen, t: tracks.map(t => [t.voice, t.steps]) };
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-    const url = ${location.origin}#p=;
+    const url = `${location.origin}${location.pathname}#p=${encoded}`;
     try { await navigator.clipboard.writeText(url); setStatus("URL COPIED"); }
     catch (_) { prompt("Share URL", url); }
   });
