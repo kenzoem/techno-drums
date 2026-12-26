@@ -1245,6 +1245,14 @@ drawRadar();
         if (!tracks[i]) return;
         tracks[i].voice = v; tracks[i].steps = resizeArray(s, globalLen);
       });
+      banks[0] = { bpm, globalLen, tracks: cloneTracks() };
+      try { localStorage.setItem(BANK_KEY, JSON.stringify(banks)); } catch (_) {}
+      activeBank = 0;
+      document.querySelectorAll(".bank-btn").forEach((el, i) => {
+        el.style.borderColor = i === 0 ? "var(--accent)" : "";
+        el.style.color = i === 0 ? "#fff" : "";
+      });
+      if (typeof syncInspector === "function") syncInspector();
       renderTracks(); setStatus("LOADED FROM URL");
     } catch (_) {}
   }
@@ -1256,6 +1264,7 @@ drawRadar();
   });
 
   document.querySelectorAll(".bank-btn")[0]?.style && (document.querySelectorAll(".bank-btn")[0].style.borderColor = "var(--accent)");
+  window.addEventListener("pagehide", () => saveBank(activeBank));
 })();
 </script>
 </body>
