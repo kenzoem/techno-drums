@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#080a0f" />
 <link rel="manifest" href="./manifest.webmanifest" />
-<title>TECHNO DRUMS PRO</title>
+<title>TECHNOPRO</title>
 <style>
   :root {
     --bg: #080a0f;
@@ -154,6 +154,7 @@
     color: var(--text); border-radius: 7px; padding: 5px 9px; font-size: 10px; font-weight: 700; cursor: pointer;
   }
   input[type="file"] { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
   @media (orientation: landscape) {
     .stage { flex-direction: row; align-items: stretch; }
@@ -176,7 +177,7 @@
         <button id="bpmPlus" type="button">+</button>
         <button id="tapBtn" class="tap" type="button">TAP</button>
       </div>
-      <select id="globalMeter" title="グローバル拍数">
+      <label for="globalMeter" class="sr-only">グローバル拍数</label><select id="globalMeter" title="グローバル拍数">
         <option value="12">12 (3/4)</option>
         <option value="14">14 (7/8)</option>
         <option value="16" selected>16 (4/4)</option>
@@ -190,7 +191,7 @@
 
   <!-- Preset Bar -->
   <div class="subtop">
-    <select id="presetSel"></select>
+    <label for="presetSel" class="sr-only">プリセット選択</label><select id="presetSel"></select>
     <button id="undoBtn" type="button" title="1手戻す">UNDO</button>
     <button id="saveSlotBtn" type="button">SAVE</button>
     <button id="loadSlotBtn" type="button">LOAD</button>
@@ -223,26 +224,26 @@
 
     <!-- Track Synth Panel -->
     <div class="panel active" id="panel-synth">
-      <select id="voiceTypeSel" title="音色タイプ"></select>
-      <div class="ctrl"><label>VOL <span id="vVol">85</span></label><input id="sVol" type="range" min="0" max="1" step="0.01" data-def="0.8" /></div>
-      <div class="ctrl"><label>PAN <span id="vPan">0</span></label><input id="sPan" type="range" min="-1" max="1" step="0.05" data-def="0" /></div>
-      <div class="ctrl"><label>PITCH <span id="vPitch">1.0</span></label><input id="sPitch" type="range" min="0.5" max="2.0" step="0.02" data-def="1" /></div>
-      <div class="ctrl"><label>DECAY <span id="vDecay">1.0</span></label><input id="sDecay" type="range" min="0.2" max="2.2" step="0.05" data-def="1" /></div>
-      <div class="ctrl"><label>FILTER <span id="vFilt">12k</span></label><input id="sFilt" type="range" min="400" max="16000" step="100" data-def="12000" /></div>
+      <label for="voiceTypeSel" class="sr-only">音色タイプ</label><select id="voiceTypeSel" title="音色タイプ"></select>
+      <div class="ctrl"><label for="sVol">VOL <span id="vVol">85</span></label><input id="sVol" type="range" min="0" max="1" step="0.01" data-def="0.8" /></div>
+      <div class="ctrl"><label for="sPan">PAN <span id="vPan">0</span></label><input id="sPan" type="range" min="-1" max="1" step="0.05" data-def="0" /></div>
+      <div class="ctrl"><label for="sPitch">PITCH <span id="vPitch">1.0</span></label><input id="sPitch" type="range" min="0.5" max="2.0" step="0.02" data-def="1" /></div>
+      <div class="ctrl"><label for="sDecay">DECAY <span id="vDecay">1.0</span></label><input id="sDecay" type="range" min="0.2" max="2.2" step="0.05" data-def="1" /></div>
+      <div class="ctrl"><label for="sFilt">FILTER <span id="vFilt">12k</span></label><input id="sFilt" type="range" min="400" max="16000" step="100" data-def="12000" /></div>
     </div>
 
     <!-- Global Groove & FX Panel -->
     <div class="panel" id="panel-fx">
-      <div class="ctrl"><label>SWING <span id="vSwing">0%</span></label><input id="sSwing" type="range" min="0" max="0.55" step="0.01" value="0" data-def="0" /></div>
-      <div class="ctrl"><label>HUMAN <span id="vHuman">0%</span></label><input id="sHuman" type="range" min="0" max="1" step="0.05" value="0" data-def="0" /></div>
-      <div class="ctrl"><label>DRIVE <span id="vDrive">12</span></label><input id="sDrive" type="range" min="0" max="100" step="1" value="12" data-def="12" /></div>
-      <div class="ctrl"><label>REVERB <span id="vRev">18%</span></label><input id="sRev" type="range" min="0" max="0.8" step="0.02" value="0.18" data-def="0.18" /></div>
-      <div class="ctrl"><label>MASTER <span id="vMaster">85</span></label><input id="sMaster" type="range" min="0" max="1" step="0.01" value="0.85" data-def="0.85" /></div>
+      <div class="ctrl"><label for="sSwing">SWING <span id="vSwing">0%</span></label><input id="sSwing" type="range" min="0" max="0.55" step="0.01" value="0" data-def="0" /></div>
+      <div class="ctrl"><label for="sHuman">HUMAN <span id="vHuman">0%</span></label><input id="sHuman" type="range" min="0" max="1" step="0.05" value="0" data-def="0" /></div>
+      <div class="ctrl"><label for="sDrive">DRIVE <span id="vDrive">12</span></label><input id="sDrive" type="range" min="0" max="100" step="1" value="12" data-def="12" /></div>
+      <div class="ctrl"><label for="sRev">REVERB <span id="vRev">18%</span></label><input id="sRev" type="range" min="0" max="0.8" step="0.02" value="0.18" data-def="0.18" /></div>
+      <div class="ctrl"><label for="sMaster">MASTER <span id="vMaster">85</span></label><input id="sMaster" type="range" min="0" max="1" step="0.01" value="0.85" data-def="0.85" /></div>
     </div>
 
     <!-- Pattern & WAV Panel -->
     <div class="panel" id="panel-util">
-      <select id="trackLenSel" title="選択トラックのステップ数">
+      <label for="trackLenSel" class="sr-only">選択トラックのステップ数</label><select id="trackLenSel" title="選択トラックのステップ数">
         <option value="8">LEN 8</option>
         <option value="12">LEN 12</option>
         <option value="14">LEN 14</option>
@@ -253,7 +254,7 @@
       <button id="euclidBtn" type="button">EUCLID</button>
       <button id="rotLBtn" type="button">SHIFT ◀</button>
       <button id="rotRBtn" type="button">SHIFT ▶</button>
-      <label class="file-btn">WAV LOAD<input type="file" id="wavInput" accept="audio/*" /></label>
+      <label class="file-btn" for="wavInput">WAV LOAD</label><input type="file" id="wavInput" accept="audio/*" />
       <button id="wavClearBtn" type="button">WAV RESET</button>
     </div>
   </div>
