@@ -1,4 +1,4 @@
-const CACHE_NAME = "techno-drums-v4";
+const CACHE_NAME = "mono-drum-lab-v1";
 const ASSETS = [
   "./",
   "./index.html",

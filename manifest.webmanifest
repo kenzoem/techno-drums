@@ -1,6 +1,6 @@
 {
-  "name": "TECHNO DRUMS",
-  "short_name": "TECHNO DRUMS",
+  "name": "MONO DRUM LAB",
+  "short_name": "MONO DRUM",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -8,15 +8,8 @@
   "background_color": "#090b10",
   "theme_color": "#090b10",
   "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
+
