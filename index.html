@@ -173,7 +173,7 @@
   </main>
 
   <script>
-    const TRACK_NAMES = ['KICK', 'SNARE / CLAP', 'HAT / ACID', 'PERC / WAV'];
+    const TRACK_NAMES = ['KICK', 'SNARE / CLAP', 'HAT', 'PERC / FX'];
     const TRACK_COLORS = ['#e04836', '#d8b467', '#5ca4b8', '#c8d2dc'];
     const BASE_RADII = [0.92, 0.72, 0.50, 0.28];
     const PLAYHEAD_COLOR = '#38f2d2';
@@ -426,12 +426,31 @@ const VOICE_DEFS = [
   { id: 'tom_low',     label: 'TOM ? Low Dub' },
   { id: 'zap_perc',    label: 'ZAP ? FM Perc' }
 ];
-const DEFAULT_VOICES = ['kick_909', 'hat_open', 'rim_wood', 'hat_closed'];
+const DEFAULT_VOICES = ['kick_909', 'snare_909', 'hat_closed', 'rim_wood'];
 const VOICE_MAP = new Map(VOICE_DEFS.map(v => [v.id, v]));
+const VOICE_CATEGORIES = Object.freeze({
+  kick:  ['kick_909', 'kick_hard', 'kick_sub'],
+  snare: ['snare_909', 'snare_tight', 'clap_808'],
+  hat:   ['hat_open', 'hat_closed'],
+  perc:  ['rim_wood', 'rim_metal', 'tom_low', 'zap_perc'],
+});
+function getVoiceCategory(voiceId) {
+  for (const [cat, ids] of Object.entries(VOICE_CATEGORIES)) {
+    if (ids.includes(voiceId)) return cat;
+  }
+  return null;
+}
+function getVoicesInSameCategory(voiceId) {
+  const cat = getVoiceCategory(voiceId);
+  if (!cat) return VOICE_DEFS.map(v => v.id);
+  return VOICE_CATEGORIES[cat];
+}
+
 
 function getTrackVoices() {
-  if (!Array.isArray(window.__trackVoices) || window.__trackVoices.length !== 4) {
-    window.__trackVoices = [...DEFAULT_VOICES];
+  const n = TRACK_NAMES.length;
+  if (!Array.isArray(window.__trackVoices) || window.__trackVoices.length !== n) {
+    window.__trackVoices = Array.from({ length: n }, (_, i) => DEFAULT_VOICES[i % DEFAULT_VOICES.length]);
   }
   return window.__trackVoices;
 }
@@ -1760,15 +1779,10 @@ function pushUndo() {
         right.append(focusBtn, rotL, rotR, muteBtn, wavInp); head.appendChild(right); if (!state.trackTone[t]) state.trackTone[t] = { vol: 1, pan: 0, pitch: 1, decay: 1, filter: 16000, _tag: 'flat' };
         if (!state.trackTone[t]._tag) state.trackTone[t]._tag = 'flat';
         const toneInit = state.trackTone[t];
-        const tagEl = document.createElement('span');
-        tagEl.textContent = toneInit._tag || 'custom';
-        tagEl.title = state.tonePresetName ? `preset: ${state.tonePresetName}` : 'custom tone';
-        tagEl.style.cssText = 'font-size:10px;padding:1px 5px;border:1px solid var(--hair);border-radius:3px;color:var(--muted);margin-left:4px;';
-        head.appendChild(tagEl);
         const toneMenuBtn = document.createElement('button');
         toneMenuBtn.type = 'button';
         toneMenuBtn.textContent = (toneInit._tag || 'flat') + ' ?';
-        toneMenuBtn.title = 'Tone preset override';
+        toneMenuBtn.title = state.tonePresetName ? `preset: ${state.tonePresetName}` : 'Tone preset override';
         toneMenuBtn.style.cssText = 'font-size:10px;padding:1px 6px;background:var(--panel);color:var(--fg);border:1px solid var(--hair);border-radius:3px;cursor:pointer;';
         toneMenuBtn.onclick = (ev) => {
           ev.preventDefault();
@@ -1783,10 +1797,13 @@ function pushUndo() {
           const voiceDefs = (typeof VOICE_TONE_DEFAULTS === 'object' && VOICE_TONE_DEFAULTS) ? VOICE_TONE_DEFAULTS : {};
           const flatDef = (typeof TONE_PRESETS === 'object' && TONE_PRESETS && TONE_PRESETS.flat)
             ? TONE_PRESETS.flat : { vol: 1, pan: 0, pitch: 1, decay: 1, filter: 16000 };
+          const voices = getTrackVoices();
+          const curVoice = voices[t] || DEFAULT_VOICES[t % DEFAULT_VOICES.length];
+          const allowedIds = getVoicesInSameCategory(curVoice).filter(k => Object.prototype.hasOwnProperty.call(voiceDefs, k));
           const items = [
             ['__custom__', 'Custom'],
             ['flat', 'flat'],
-            ...Object.keys(voiceDefs).map(k => [k, k]),
+            ...allowedIds.map(k => [k, k]),
           ];
           for (const [val, label] of items) {
             const b = document.createElement('button');
@@ -1800,12 +1817,16 @@ function pushUndo() {
               pop.remove();
               if (val === '__custom__') {
                 toneInit._tag = 'Custom';
-                tagEl.textContent = 'Custom';
                 toneMenuBtn.textContent = 'Custom ?';
                 return;
               }
               const def = val === 'flat' ? flatDef : voiceDefs[val];
               if (!def) return;
+              if (val !== 'flat') {
+                const nextVoices = [...getTrackVoices()];
+                nextVoices[t] = val;
+                window.__trackVoices = nextVoices;
+              }
               state.trackTone[t] = { ...def, _tag: val };
               applyTrackTone(t);
               renderUI();
@@ -1850,7 +1871,6 @@ function pushUndo() {
           inp.oninput = () => {
             tone[key] = Number(inp.value);
             tone._tag = 'Custom';
-            tagEl.textContent = 'Custom';
             if (typeof toneMenuBtn !== 'undefined') toneMenuBtn.textContent = 'Custom ?';
             valEl.textContent = fmt(tone[key]);
             applyTrackTone(t);
