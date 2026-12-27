@@ -74,6 +74,12 @@
     }
     .hint { color: var(--brass); font-size: 10px; margin-top: 4px; }
     .tracks { display: grid; gap: 8px; }
+    .track.dimmed { opacity: 0.36; transition: opacity 0.15s ease; }
+    .track.muted .track-title,
+    .track.muted .steps,
+    .track.muted input[type="file"],
+    .track.muted button:not(.mute-btn) { opacity: 0.22; transition: opacity 0.15s ease; }
+    .track.muted button.mute-btn { opacity: 1; border-color: #e04836; color: #ff8a7a; }
     .track {
       border: 1px solid var(--hair);
       background: var(--panel-2);
@@ -122,7 +128,13 @@
     button.active { border-color: var(--accent); color: var(--accent); }
     label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
     .bank-group { display: inline-flex; gap: 3px; }
-  </style>
+  
+    /* WAVE_HIDE_CSS_V1 */
+    header label:has(#waveSlider) { display: none !important; }
+    header { flex-wrap: wrap; row-gap: 4px; }
+    #kickTakeBar button { padding: 2px 6px; font-size: 11px; }
+</style>
+  <link rel="icon" href="data:,">
 </head>
 <body>
   <header class="bar">
@@ -135,7 +147,7 @@
     <span class="bpm-scrub" id="bpmScrub" title="左右/上下スワイプでBPM変更">
       BPM <input id="bpm" type="number" value="132" min="60" max="200" style="width:58px">
     </span>
-    <label>STEPS <select id="stepCount"></select></label> <label>PRESET <select id="presetSelect"><option value="">DEFAULT</option></label></label>
+    <label>STEPS <select id="stepCount"></select></label> <label>PRESET <select id="presetSelect"><option value="">DEFAULT</option></select></label>
     <div class="bank-group" id="banks"></div>
     <button id="btnDupBank" title="現在のバンクを次のバンクへ複製">DUP→</button>
     <button id="btnUndo" title="1手戻す (Ctrl+Z)">UNDO</button>
@@ -459,7 +471,9 @@ function pushUndo() {
       const next = row.slice();
       for (let s = 0; s < steps; s++) next[(s + d) % steps] = row[s];
       state.banks[state.bank][t] = next;
-      haptic(6); renderUI();
+      /* ROTATE_SYNC_V1 */ if (typeof renderUI === 'function') renderUI();
+      state.banks[state.bank][t] = next;
+      haptic(6); if (typeof renderUI === 'function') renderUI();
     }
 
     function calcMeterSymmetry(pat, steps) {
@@ -574,6 +588,9 @@ function pushUndo() {
     }
 
     function is3DLocked() {
+      /* FOCUS_UNLOCK_GUARD_V2 */ if (typeof state !== "undefined" && state && !state.depthMode && !(state.blend3D > 0.25)) return false;
+      if (typeof state !== 'undefined' && state && !state.depthMode && !state.persp3d) return false;
+
       return state.depthMode || state.blend3D > 0.25;
     }
     function notify3DLock() {
@@ -584,7 +601,7 @@ function pushUndo() {
 
     function setFocusTrack(t) {
       state.focusTrack = t; state.halfSelected = null;
-      document.getElementById('btnFocusExit').style.display = t >= 0 ? '' : 'none';
+      const __fe = document.getElementById('btnFocusExit'); if (__fe) __fe.style.display = t >= 0 ? '' : 'none';
       haptic(16);
     }
 
@@ -710,6 +727,42 @@ function pushUndo() {
     const visualQueue = [];
     let nextNoteTime = 0, schedStep = 0;
 
+    
+    /* AUDIO_TAP_CONNECT_V3 */
+    (() => {
+      if (window.__audioTapInstalled || !window.AudioContext) return;
+      window.__audioTapInstalled = true;
+      const origConnect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function(dest, ...rest) {
+        const ret = origConnect.call(this, dest, ...rest);
+        try {
+          const ctx = this.context;
+          if (ctx && dest && (dest === ctx.destination || (window.__recDest && dest === window.__recDest))) {
+            if (!window.__masterAnalyser) {
+              const an = ctx.createAnalyser();
+              an.fftSize = 2048;
+              an.smoothingTimeConstant = 0.78;
+              window.__masterAnalyser = an;
+            }
+            if (!window.__masterComp) {
+              const comp = ctx.createDynamicsCompressor();
+              comp.threshold.value = -12;
+              comp.knee.value = 18;
+              comp.ratio.value = 4;
+              comp.attack.value = 0.004;
+              comp.release.value = 0.14;
+              window.__masterComp = comp;
+              try { comp.connect(window.__masterAnalyser); } catch {}
+            }
+            if (this !== window.__masterComp && this !== window.__masterAnalyser) {
+              try { origConnect.call(this, window.__masterAnalyser); } catch {}
+            }
+          }
+        } catch {}
+        return ret;
+      };
+    })();
+
     function initAudio() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (!window.__masterComp && audioCtx) {
@@ -729,7 +782,54 @@ function pushUndo() {
         const ch = noiseBuf.getChannelData(0);
         for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
       }
-    }
+    
+      /* MASTER_BUS_METER_V1 */
+      if (audioCtx && !window.__masterAnalyser) {
+        const an = audioCtx.createAnalyser();
+        an.fftSize = 2048;
+        an.smoothingTimeConstant = 0.78;
+        window.__masterAnalyser = an;
+        const comp = window.__masterComp || null;
+        if (comp && typeof comp.connect === 'function') {
+          try { comp.connect(an); } catch {}
+        }
+      }
+
+      /* MASTER_COMP_HARDEN_V2 */
+      if (audioCtx && !window.__masterCompReady) {
+        window.__masterCompReady = true;
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -12;
+        comp.knee.value = 18;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.14;
+        window.__masterComp = comp;
+
+        const an = window.__masterAnalyser || audioCtx.createAnalyser();
+        an.fftSize = 2048;
+        an.smoothingTimeConstant = 0.78;
+        window.__masterAnalyser = an;
+
+        // Try hooking common master gain / bus candidates if present
+        const candidates = [
+          typeof masterGain !== 'undefined' ? masterGain : null,
+          typeof masterBus !== 'undefined' ? masterBus : null,
+          window.__masterBus || null
+        ].filter(Boolean);
+
+        for (const node of candidates) {
+          try {
+            node.disconnect();
+            node.connect(comp);
+            comp.connect(an);
+            comp.connect(audioCtx.destination);
+            break;
+          } catch {}
+        }
+        try { comp.connect(an); } catch {}
+      }
+}
 
     function trigger(t, time) {
       if (state.muted[t]) return;
@@ -851,7 +951,7 @@ function pushUndo() {
         return {
           x: cx + Math.cos(finalAng) * rr,
           y: cy + Math.sin(finalAng) * rr,
-          alpha: muted ? 0.18 : Math.min(1, alpha),
+          alpha: muted ? 0.18 : Math.min(1, alpha) * ((state.focusTrack >= 0 && state.focusTrack !== trackIdx) ? 0.2 : 1),
           symR,
           pop: vib.pop,
           pulse,
@@ -1170,7 +1270,7 @@ function pushUndo() {
           for (const t of ev.hits) pushHitEffects(t, ev.step, 1.0);
           stepChanged = true;
         }
-        if (stepChanged) syncPlayheadUI();
+        if (stepChanged && typeof syncPlayheadUI === 'function') syncPlayheadUI();
         const elapsedInStep = Math.max(0, (audioCtx.currentTime - (nextNoteTime - stepSec)) + stepSec);
         phase = (state.currentStep + Math.min(1, (elapsedInStep % stepSec) / stepSec)) % steps;
         state.playheadAngle = (phase / steps) * Math.PI * 2 - Math.PI / 2;
@@ -1350,6 +1450,73 @@ function pushUndo() {
       document.getElementById('symReadout').textContent =
         `${state.depthMode ? 'PERSP-3D' : 'GEO'} | ${calcMeterSymmetry(pat, steps)} | ${state.bpm} BPM`;
 
+
+
+    /* GEO_STATE_GUARD_V1 */
+    if (typeof geoCanvas !== 'undefined' && geoCanvas) {
+      const __gctx = geoCanvas.getContext('2d');
+      if (__gctx) {
+        __gctx.globalAlpha = 1;
+        __gctx.globalCompositeOperation = 'source-over';
+      }
+    }
+      /* SPECTRUM_24_V1 */
+      if (typeof geoCanvas !== 'undefined' && geoCanvas) {
+        const an = window.__masterAnalyser || null;
+        const binCount = an ? an.frequencyBinCount : 1024;
+        if (!window.__specFreq) window.__specFreq = new Uint8Array(binCount);
+        if (!window.__specPeaks) window.__specPeaks = new Float32Array(24);
+        if (!window.__specHold) window.__specHold = new Float32Array(24);
+        if (an) an.getByteFrequencyData(window.__specFreq); else window.__specFreq.fill(0);
+        const gctx = geoCanvas.getContext('2d');
+        if (gctx) {
+          const w = geoCanvas.width, h = geoCanvas.height;
+          const bins = 24, barW = 6, gap = 2, maxH = 68;
+          const panelW = bins * (barW + gap) + 12;
+          const baseX = Math.max(12, w - panelW - 14), baseY = Math.max(maxH + 24, h - 16);
+          const nyquist = (audioCtx ? audioCtx.sampleRate : 48000) * 0.5;
+          const fMin = 28, fMax = Math.min(18000, nyquist);
+          gctx.save();
+          gctx.setTransform(1, 0, 0, 1, 0, 0);
+          gctx.fillStyle = 'rgba(8, 12, 18, 0.78)';
+          gctx.fillRect(baseX - 6, baseY - maxH - 12, panelW, maxH + 18);
+          const grad = gctx.createLinearGradient(0, baseY - maxH, 0, baseY);
+          grad.addColorStop(0.0, '#ef4444');
+          grad.addColorStop(0.3, '#f59e0b');
+          grad.addColorStop(0.7, '#38bdf8');
+          grad.addColorStop(1.0, '#1d4ed8');
+          const dt = 1 / 60;
+          for (let i = 0; i < bins; i++) {
+            const f0 = fMin * Math.pow(fMax / fMin, i / bins);
+            const f1 = fMin * Math.pow(fMax / fMin, (i + 1) / bins);
+            const i0 = Math.max(1, Math.floor(f0 / nyquist * window.__specFreq.length));
+            const i1 = Math.max(i0 + 1, Math.ceil(f1 / nyquist * window.__specFreq.length));
+            let sum = 0, cnt = 0;
+            for (let k = i0; k < Math.min(i1, window.__specFreq.length); k++) { sum += window.__specFreq[k]; cnt++; }
+            const v = cnt ? (sum / cnt) / 255 : 0;
+            if (v >= window.__specPeaks[i]) { window.__specPeaks[i] = v; window.__specHold[i] = 0.18; }
+            else if (window.__specHold[i] > 0) window.__specHold[i] -= dt;
+            else window.__specPeaks[i] = Math.max(0, window.__specPeaks[i] - dt * 0.45);
+            const x = baseX + i * (barW + gap);
+            const bh = Math.max(1, v * maxH);
+            gctx.fillStyle = grad;
+            gctx.fillRect(x, baseY - bh, barW, bh);
+            gctx.fillStyle = '#e2e8f0';
+            gctx.fillRect(x, baseY - window.__specPeaks[i] * maxH - 1.5, barW, 1.5);
+          }
+          
+          /* SPECTRUM_24_LABELS_V2 */
+          const gr = window.__masterComp ? window.__masterComp.reduction : 0;
+          gctx.save();
+          gctx.setTransform(1, 0, 0, 1, 0, 0);
+          gctx.fillStyle = '#94a3b8';
+          gctx.font = '10px monospace';
+          gctx.fillText('60Hz', baseX, baseY + 12);
+          gctx.fillText('1k', baseX + Math.floor(panelW * 0.46), baseY + 12);
+          gctx.fillText('10k', baseX + panelW - 30, baseY + 12);
+          gctx.fillStyle = gr < -6 ? '#f59e0b' : '#38bdf8';
+          gctx.fillText(`GR ${gr.toFixed(1)}dB`, baseX + panelW - 68, baseY - maxH - 16);
+          gctx.restore();
       requestAnimationFrame(drawFrame);
     }
 
@@ -1378,8 +1545,18 @@ function pushUndo() {
         btn.onclick = () => { state.bank = b; renderUI(); }; banksEl.appendChild(btn);
       }
       const list = document.getElementById('trackList'); list.innerHTML = '';
+      if (!list.__directBind) {
+        list.__directBind = true;
+        list.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          const btn = e.target.closest('button');
+          if (!btn || btn.disabled || typeof btn.onclick !== 'function') return;
+          e.preventDefault();
+          btn.onclick.call(btn, e);
+        });
+      }
       TRACK_NAMES.forEach((name, t) => {
-        const wrap = document.createElement('div'); wrap.className = 'track';
+        const wrap = document.createElement('div'); wrap.className = 'track' + (state.focusTrack >= 0 && state.focusTrack !== t ? ' dimmed' : '') + (state.muted[t] ? ' muted' : '');
         const head = document.createElement('div'); head.className = 'track-head';
         head.innerHTML = `<span class="track-title"><i class="swatch" style="background:${TRACK_COLORS[t]}"></i>T${t + 1} ${name}</span>`;
         const right = document.createElement('div'); right.style.display = 'flex'; right.style.gap = '4px';
@@ -1388,7 +1565,7 @@ function pushUndo() {
         focusBtn.disabled = is3DLocked(); focusBtn.onclick = () => { if (is3DLocked()) { notify3DLock(); return; } setFocusTrack(state.focusTrack === t ? -1 : t); renderUI(); };
         const rotL = document.createElement('button'); rotL.textContent = '↺'; rotL.onclick = () => rotateTrack(t, -1);
         const rotR = document.createElement('button'); rotR.textContent = '↻'; rotR.onclick = () => rotateTrack(t, 1);
-        const muteBtn = document.createElement('button'); muteBtn.textContent = state.muted[t] ? 'MUTE' : 'ON';
+        const muteBtn = document.createElement('button'); muteBtn.className = 'mute-btn'; muteBtn.textContent = state.muted[t] ? 'MUTE' : 'ON';
         if (state.muted[t]) muteBtn.classList.add('active');
         muteBtn.onclick = () => { state.muted[t] = !state.muted[t]; renderUI(); };
         const wavInp = document.createElement('input'); wavInp.type = 'file'; wavInp.accept = 'audio/wav'; wavInp.style.width = '112px';
@@ -1492,8 +1669,109 @@ function pushUndo() {
       } catch {}
     }
 
+
+    /* KICK_TAKE_UI_V1 */
+    (() => {
+      const STORAGE_KEY = 'technopro_kick_takes_v1';
+      let takes = [];
+      let activeIdx = -1;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && Array.isArray(saved.takes)) {
+          takes = saved.takes;
+          activeIdx = typeof saved.activeIdx === 'number' ? saved.activeIdx : (takes.length ? 0 : -1);
+        }
+      } catch {}
+
+      function persist() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ takes, activeIdx })); } catch {}
+      }
+
+      function getKickSteps() {
+        const bank = state && state.banks && state.banks[state.bank];
+        if (!bank) return null;
+        if (Array.isArray(bank.kick)) return bank.kick;
+        if (Array.isArray(bank.tracks) && bank.tracks[0] && Array.isArray(bank.tracks[0].steps)) return bank.tracks[0].steps;
+        if (Array.isArray(bank[0])) return bank[0];
+        return null;
+      }
+
+      function setKickSteps(steps) {
+        const bank = state && state.banks && state.banks[state.bank];
+        if (!bank || !Array.isArray(steps)) return;
+        if (Array.isArray(bank.kick)) bank.kick = steps.slice();
+        else if (Array.isArray(bank.tracks) && bank.tracks[0] && Array.isArray(bank.tracks[0].steps)) bank.tracks[0].steps = steps.slice();
+        else if (Array.isArray(bank[0])) bank[0] = steps.slice();
+      }
+
+      function ensureBar() {
+        if (document.getElementById('kickTakeBar')) return;
+        const host = document.querySelector('header .bank-group')?.parentElement || document.querySelector('header') || document.body;
+        const bar = document.createElement('span');
+        bar.id = 'kickTakeBar';
+        bar.style.cssText = 'display:inline-flex;gap:4px;align-items:center;margin-left:6px;';
+        const mk = (id, label, title, onClick) => {
+          const b = document.createElement('button');
+          b.id = id;
+          b.type = 'button';
+          b.textContent = label;
+          b.title = title;
+          b.onclick = onClick;
+          bar.appendChild(b);
+        };
+        mk('btnKickTake', 'TAKE', '?????????????????????', () => {
+          const steps = getKickSteps();
+          if (!steps) return;
+          takes.push({ name: 'T' + (takes.length + 1), steps: steps.slice(), ts: Date.now() });
+          activeIdx = takes.length - 1;
+          persist();
+          syncBar();
+        });
+        mk('btnKickPreview', 'PREVIEW', '?????????????????', () => {
+          if (!takes.length) return;
+          activeIdx = (activeIdx + 1) % takes.length;
+          setKickSteps(takes[activeIdx].steps);
+          persist();
+          if (typeof renderUI === 'function') renderUI();
+          syncBar();
+        });
+        mk('btnKickClip', 'CLIP', '??????????????????????', () => {
+          if (activeIdx < 0 || !takes[activeIdx]) return;
+          if (typeof pushUndo === 'function') pushUndo();
+          setKickSteps(takes[activeIdx].steps);
+          persist();
+          if (typeof renderUI === 'function') renderUI();
+          syncBar();
+        });
+        host.appendChild(bar);
+        syncBar();
+      }
+
+      function syncBar() {
+        const bTake = document.getElementById('btnKickTake');
+        const bPrev = document.getElementById('btnKickPreview');
+        const bClip = document.getElementById('btnKickClip');
+        if (!bTake || !bPrev || !bClip) return;
+        const cur = activeIdx >= 0 ? (activeIdx + 1) : 0;
+        bTake.textContent = `TAKE (${takes.length})`;
+        bPrev.textContent = takes.length ? `PREVIEW ${cur}/${takes.length}` : 'PREVIEW';
+        bClip.disabled = !(activeIdx >= 0 && takes[activeIdx]);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ensureBar, { once: true });
+      } else {
+        ensureBar();
+      }
+      window.__kickTakeSync = syncBar;
+    })();
+
     renderUI();
-    requestAnimationFrame(drawFrame);
+gctx.restore();
+        }
+      }
+
+      requestAnimationFrame(drawFrame);
   </script>
 </body>
 </html>
