@@ -257,6 +257,7 @@ function applyPresetByName(name) {
   const meter = Math.max(4, Math.min(32, Number(preset.meter) || 16));
   state.steps = meter;
   state.banks[state.bank] = resizePresetRows(preset.pat, meter);
+  if (Array.isArray(preset.voices) && preset.voices.length === 4) { window.__trackVoices = [...preset.voices]; }
   const stepSel = document.getElementById('stepCount');
   if (stepSel) {
     if (![...stepSel.options].some(o => Number(o.value) === meter)) {
@@ -313,6 +314,113 @@ if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initPresetLoader, { once: true });
 } else {
   initPresetLoader();
+}
+
+// VOICE_PRESETS_V1
+const VOICE_DEFS = [
+  { id: 'kick_909',    label: 'KICK ? 909 Punch' },
+  { id: 'kick_hard',   label: 'KICK ? Hard Tech' },
+  { id: 'kick_sub',    label: 'KICK ? Deep Sub' },
+  { id: 'snare_909',   label: 'SNARE ? 909 Snap' },
+  { id: 'snare_tight', label: 'SNARE ? Tight' },
+  { id: 'clap_808',    label: 'CLAP ? 808 Wide' },
+  { id: 'hat_open',    label: 'HAT ? Open Air' },
+  { id: 'hat_closed',  label: 'HAT ? Closed' },
+  { id: 'rim_wood',    label: 'RIM ? Wood Click' },
+  { id: 'rim_metal',   label: 'RIM ? Metal Ping' },
+  { id: 'tom_low',     label: 'TOM ? Low Dub' },
+  { id: 'zap_perc',    label: 'ZAP ? FM Perc' }
+];
+const DEFAULT_VOICES = ['kick_909', 'hat_open', 'rim_wood', 'hat_closed'];
+const VOICE_MAP = new Map(VOICE_DEFS.map(v => [v.id, v]));
+
+function getTrackVoices() {
+  if (!Array.isArray(window.__trackVoices) || window.__trackVoices.length !== 4) {
+    window.__trackVoices = [...DEFAULT_VOICES];
+  }
+  return window.__trackVoices;
+}
+
+function makeSoftClipCurve(amount = 2.4) {
+  const curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const x = (i * 2) / 256 - 1;
+    curve[i] = Math.tanh(x * amount);
+  }
+  return curve;
+}
+
+function triggerVoice(voiceId, t, time, dest) {
+  const id = VOICE_MAP.has(voiceId) ? voiceId : DEFAULT_VOICES[t];
+  if (id === 'kick_909' || id === 'kick_hard' || id === 'kick_sub') {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), shaper = audioCtx.createWaveShaper();
+    const drive = id === 'kick_hard' ? 4.5 : (id === 'kick_sub' ? 1.4 : 2.4);
+    const fStart = id === 'kick_hard' ? 190 : (id === 'kick_sub' ? 105 : 145);
+    const fEnd = id === 'kick_sub' ? 34 : (id === 'kick_hard' ? 48 : 42);
+    const dur = id === 'kick_sub' ? 0.38 : 0.25;
+    shaper.curve = makeSoftClipCurve(drive);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(fStart, time);
+    osc.frequency.exponentialRampToValueAtTime(fEnd, time + dur * 0.58);
+    gain.gain.setValueAtTime(0.0008, time);
+    gain.gain.linearRampToValueAtTime(id === 'kick_sub' ? 0.54 : 0.48, time + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    osc.connect(shaper); shaper.connect(gain); gain.connect(dest);
+    osc.start(time); osc.stop(time + dur + 0.02);
+    return;
+  }
+  if (id === 'snare_909' || id === 'snare_tight' || id === 'clap_808') {
+    const isClap = id === 'clap_808';
+    const body = audioCtx.createOscillator(), bGain = audioCtx.createGain();
+    body.type = isClap ? 'sine' : 'triangle';
+    body.frequency.setValueAtTime(id === 'snare_tight' ? 260 : 210, time);
+    body.frequency.exponentialRampToValueAtTime(id === 'snare_tight' ? 130 : 95, time + 0.07);
+    bGain.gain.setValueAtTime(0.0005, time);
+    bGain.gain.linearRampToValueAtTime(isClap ? 0.08 : 0.19, time + 0.003);
+    bGain.gain.exponentialRampToValueAtTime(0.001, time + (id === 'snare_tight' ? 0.08 : 0.12));
+    body.connect(bGain); bGain.connect(dest); body.start(time); body.stop(time + 0.13);
+
+    const ns = audioCtx.createBufferSource(), flt = audioCtx.createBiquadFilter(), nGain = audioCtx.createGain();
+    ns.buffer = noiseBuf;
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(isClap ? 1450 : (id === 'snare_tight' ? 2400 : 1850), time);
+    flt.Q.setValueAtTime(isClap ? 1.8 : 1.2, time);
+    const dur = id === 'snare_tight' ? 0.09 : (isClap ? 0.22 : 0.16);
+    nGain.gain.setValueAtTime(0.0005, time);
+    nGain.gain.linearRampToValueAtTime(isClap ? 0.28 : 0.24, time + 0.002);
+    nGain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    ns.connect(flt); flt.connect(nGain); nGain.connect(dest); ns.start(time); ns.stop(time + dur + 0.02);
+    return;
+  }
+  if (id === 'hat_open' || id === 'hat_closed') {
+    const isOpen = id === 'hat_open';
+    const ns = audioCtx.createBufferSource(), flt = audioCtx.createBiquadFilter(), nGain = audioCtx.createGain();
+    ns.buffer = noiseBuf;
+    flt.type = 'highpass';
+    flt.frequency.setValueAtTime(isOpen ? 6400 : 8200, time);
+    const dur = isOpen ? 0.24 : 0.055;
+    nGain.gain.setValueAtTime(0.0005, time);
+    nGain.gain.linearRampToValueAtTime(isOpen ? 0.16 : 0.14, time + 0.002);
+    nGain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    ns.connect(flt); flt.connect(nGain); nGain.connect(dest); ns.start(time); ns.stop(time + dur + 0.02);
+    return;
+  }
+  const osc = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), modG = audioCtx.createGain(), g = audioCtx.createGain();
+  const baseF = id === 'tom_low' ? 125 : (id === 'rim_metal' ? 980 : (id === 'zap_perc' ? 680 : 520));
+  const modF  = id === 'rim_metal' ? 1560 : (id === 'zap_perc' ? 1320 : 790);
+  const dur   = id === 'tom_low' ? 0.22 : (id === 'zap_perc' ? 0.16 : 0.09);
+  osc.type = id === 'tom_low' ? 'sine' : (id === 'rim_metal' ? 'triangle' : 'sine');
+  osc.frequency.setValueAtTime(baseF, time);
+  if (id === 'tom_low') osc.frequency.exponentialRampToValueAtTime(52, time + dur * 0.85);
+  mod.type = 'square';
+  mod.frequency.setValueAtTime(modF, time);
+  modG.gain.setValueAtTime(id === 'tom_low' ? 18 : 260, time);
+  modG.gain.exponentialRampToValueAtTime(1, time + dur * 0.65);
+  g.gain.setValueAtTime(0.0005, time);
+  g.gain.linearRampToValueAtTime(0.18, time + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+  mod.connect(modG); modG.connect(osc.frequency); osc.connect(g); g.connect(dest);
+  osc.start(time); mod.start(time); osc.stop(time + dur + 0.02); mod.stop(time + dur + 0.02);
 }
 
 function pushUndo() {
@@ -629,37 +737,8 @@ function pushUndo() {
       if (state.wavBuffers[t]) {
         const src = audioCtx.createBufferSource(); src.buffer = state.wavBuffers[t]; src.connect(dest); src.start(time); return;
       }
-      if (t === 0) {
-        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), shaper = audioCtx.createWaveShaper();
-        const curve = new Float32Array(256);
-        for (let i = 0; i < 256; i++) { const x = (i * 2) / 256 - 1; curve[i] = Math.tanh(x * 2.4); }
-        shaper.curve = curve; osc.type = 'sine';
-        osc.frequency.setValueAtTime(145, time); osc.frequency.exponentialRampToValueAtTime(42, time + 0.14);
-        gain.gain.setValueAtTime(0.0008, time); gain.gain.linearRampToValueAtTime(0.48, time + 0.003); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
-        osc.connect(shaper); shaper.connect(gain); gain.connect(dest); osc.start(time); osc.stop(time + 0.26);
-      } else if (t === 1) {
-        const body = audioCtx.createOscillator(), bGain = audioCtx.createGain();
-        body.type = 'triangle'; body.frequency.setValueAtTime(210, time); body.frequency.exponentialRampToValueAtTime(95, time + 0.08);
-        bGain.gain.setValueAtTime(0.0005, time); bGain.gain.linearRampToValueAtTime(0.19, time + 0.003); bGain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
-        body.connect(bGain); bGain.connect(dest); body.start(time); body.stop(time + 0.13);
-        const ns = audioCtx.createBufferSource(), flt = audioCtx.createBiquadFilter(), nGain = audioCtx.createGain();
-        ns.buffer = noiseBuf; flt.type = 'bandpass'; flt.frequency.setValueAtTime(1850, time); flt.Q.setValueAtTime(1.2, time);
-        nGain.gain.setValueAtTime(0.0005, time); nGain.gain.linearRampToValueAtTime(0.24, time + 0.002); nGain.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
-        ns.connect(flt); flt.connect(nGain); nGain.connect(dest); ns.start(time); ns.stop(time + 0.17);
-      } else if (t === 2) {
-        const ns = audioCtx.createBufferSource(), flt = audioCtx.createBiquadFilter(), nGain = audioCtx.createGain();
-        ns.buffer = noiseBuf; flt.type = 'highpass'; flt.frequency.setValueAtTime(6200, time);
-        nGain.gain.setValueAtTime(0.0005, time); nGain.gain.linearRampToValueAtTime(0.14, time + 0.002); nGain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
-        ns.connect(flt); flt.connect(nGain); nGain.connect(dest); ns.start(time); ns.stop(time + 0.07);
-      } else {
-        const osc = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), modG = audioCtx.createGain(), g = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(520, time);
-        mod.type = 'square'; mod.frequency.setValueAtTime(790, time);
-        modG.gain.setValueAtTime(240, time); modG.gain.exponentialRampToValueAtTime(1, time + 0.07);
-        g.gain.setValueAtTime(0.0005, time); g.gain.linearRampToValueAtTime(0.17, time + 0.004); g.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
-        mod.connect(modG); modG.connect(osc.frequency); osc.connect(g); g.connect(dest);
-        osc.start(time); mod.start(time); osc.stop(time + 0.12); mod.stop(time + 0.12);
-      }
+      triggerVoice(getTrackVoices()[t], t, time, dest);
+
     }
 
     function pushHitEffects(t, s, strength = 1.0) {
