@@ -135,7 +135,7 @@
     <span class="bpm-scrub" id="bpmScrub" title="左右/上下スワイプでBPM変更">
       BPM <input id="bpm" type="number" value="132" min="60" max="200" style="width:58px">
     </span>
-    <label>STEPS <select id="stepCount"></select></label>
+    <label>STEPS <select id="stepCount"></select></label> <label>PRESET <select id="presetSelect"><option value="">DEFAULT</option></label></label>
     <div class="bank-group" id="banks"></div>
     <button id="btnDupBank" title="現在のバンクを次のバンクへ複製">DUP→</button>
     <button id="btnUndo" title="1手戻す (Ctrl+Z)">UNDO</button>
@@ -215,7 +215,107 @@
 
     function clonePattern(pat) { return pat.map(row => row.slice()); }
 
-    function pushUndo() {
+    // PRESET_LOADER_V1
+const PRESET_FALLBACK = {
+  version: 1,
+  categories: [
+    {
+      category: "Base",
+      items: {
+        "BLANK (初期・空白)": {
+          bpm: 135,
+          meter: 16,
+          pat: [
+            [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+            [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+            [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+            [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+          ]
+        }
+      }
+    }
+  ]
+};
+const presetCatalog = new Map();
+
+function resizePresetRows(pat, steps) {
+  const tracks = 4;
+  const out = [];
+  for (let t = 0; t < tracks; t++) {
+    const src = (Array.isArray(pat) && Array.isArray(pat[t])) ? pat[t] : [];
+    const row = [];
+    for (let s = 0; s < steps; s++) row.push(src[s] ? 1 : 0);
+    out.push(row);
+  }
+  return out;
+}
+
+function applyPresetByName(name) {
+  const preset = presetCatalog.get(name);
+  if (!preset) return;
+  pushUndo();
+  const meter = Math.max(4, Math.min(32, Number(preset.meter) || 16));
+  state.steps = meter;
+  state.banks[state.bank] = resizePresetRows(preset.pat, meter);
+  const stepSel = document.getElementById('stepCount');
+  if (stepSel) {
+    if (![...stepSel.options].some(o => Number(o.value) === meter)) {
+      const opt = document.createElement('option');
+      opt.value = String(meter);
+      opt.textContent = String(meter);
+      stepSel.appendChild(opt);
+    }
+    stepSel.value = String(meter);
+  }
+  if (typeof preset.bpm === 'number') {
+    state.bpm = preset.bpm;
+    const bpmEl = document.getElementById('bpm');
+    if (bpmEl) bpmEl.value = String(preset.bpm);
+  }
+  if (typeof renderAll === 'function') renderAll();
+  else if (typeof draw === 'function') draw();
+}
+
+async function initPresetLoader() {
+  const sel = document.getElementById('presetSelect');
+  if (!sel) return;
+  let data = PRESET_FALLBACK;
+  try {
+    const res = await fetch('./presets.json', { cache: 'no-store' });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && Array.isArray(json.categories)) data = json;
+    }
+  } catch (_) {
+    // file:// 直開きやオフライン時はフォールバックで継続
+  }
+  presetCatalog.clear();
+  sel.innerHTML = '<option value="">-- PRESET --</option>';
+  for (const cat of data.categories) {
+    const items = cat && cat.items ? cat.items : {};
+    const names = Object.keys(items);
+    if (!names.length) continue;
+    const og = document.createElement('optgroup');
+    og.label = cat.category || 'Preset';
+    for (const name of names) {
+      presetCatalog.set(name, items[name]);
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      og.appendChild(opt);
+    }
+    sel.appendChild(og);
+  }
+  sel.onchange = e => applyPresetByName(e.target.value);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initPresetLoader, { once: true });
+} else {
+  initPresetLoader();
+}
+
+function pushUndo() {
       state.undoStack.push({ bank: state.bank, steps: state.steps, pat: clonePattern(state.banks[state.bank]) });
       if (state.undoStack.length > 40) state.undoStack.shift();
     }
