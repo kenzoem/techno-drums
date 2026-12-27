@@ -208,6 +208,13 @@
       },
       undoStack: [],
       muted: [false, false, false, false],
+      trackTone: [
+        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
+        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
+        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
+        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
+      ],
+      handCover: 0.0,
       wavBuffers: [null, null, null, null],
       pulses: Array.from({ length: 4 }, () => Array(20).fill(0)),
       kickEnergy: 0,
@@ -360,6 +367,69 @@ function makeSoftClipCurve(amount = 2.4) {
     curve[i] = Math.tanh(x * amount);
   }
   return curve;
+}
+
+const __toneBusCache = new WeakMap();
+function getTrackDest(t, dest) {
+  if (!audioCtx || !dest) return dest;
+  const tone = (state.trackTone && state.trackTone[t]) || { vol: 1, pan: 0, pitch: 1, decay: 1, filter: 16000 };
+  let bundle = __toneBusCache.get(dest);
+  if (!bundle) {
+    const masterIn = audioCtx.createGain();
+    const dryGain = audioCtx.createGain();
+    const wetGain = audioCtx.createGain();
+    const handLpf = audioCtx.createBiquadFilter();
+    handLpf.type = 'lowpass';
+    handLpf.frequency.value = 1450;
+    handLpf.Q.value = 1.4;
+
+    const jetDelay = audioCtx.createDelay(0.05);
+    jetDelay.delayTime.value = 0.0028;
+    const jetFb = audioCtx.createGain();
+    jetFb.gain.value = 0.36;
+    const jetLpf = audioCtx.createBiquadFilter();
+    jetLpf.type = 'lowpass';
+    jetLpf.frequency.value = 2600;
+
+    masterIn.connect(dryGain);
+    dryGain.connect(dest);
+
+    masterIn.connect(handLpf);
+    handLpf.connect(jetDelay);
+    jetDelay.connect(jetLpf);
+    jetLpf.connect(jetFb);
+    jetFb.connect(jetDelay);
+    jetLpf.connect(wetGain);
+    wetGain.connect(dest);
+
+    const tracks = Array.from({ length: 4 }, () => {
+      const lpf = audioCtx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      const pan = audioCtx.createStereoPanner();
+      const gain = audioCtx.createGain();
+      lpf.connect(pan);
+      pan.connect(gain);
+      gain.connect(masterIn);
+      return { lpf, pan, gain };
+    });
+
+    bundle = { masterIn, dryGain, wetGain, handLpf, jetDelay, jetFb, tracks };
+    __toneBusCache.set(dest, bundle);
+  }
+
+  const amt = Math.max(0, Math.min(1, Number(state.handCover) || 0));
+  const now = audioCtx.currentTime;
+  bundle.dryGain.gain.setTargetAtTime(1.0 - amt * 0.45, now, 0.02);
+  bundle.wetGain.gain.setTargetAtTime(amt * 0.75, now, 0.02);
+  bundle.handLpf.frequency.setTargetAtTime(18000 - amt * 16600, now, 0.025);
+  bundle.jetDelay.delayTime.setTargetAtTime(0.0018 + amt * 0.0024, now, 0.025);
+  bundle.jetFb.gain.setTargetAtTime(amt * 0.42, now, 0.025);
+
+  const ch = bundle.tracks[t] || bundle.tracks[0];
+  ch.lpf.frequency.setTargetAtTime(Math.max(120, Math.min(20000, Number(tone.filter) || 16000)), now, 0.015);
+  ch.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, Number(tone.pan) || 0)), now, 0.015);
+  ch.gain.gain.setTargetAtTime(Math.max(0, Math.min(2, Number(tone.vol) || 1)), now, 0.015);
+  return ch.lpf;
 }
 
 function triggerVoice(voiceId, t, time, dest) {
@@ -835,9 +905,15 @@ function pushUndo() {
       if (state.muted[t]) return;
       const dest = recorder ? recDest : audioCtx.destination;
       if (state.wavBuffers[t]) {
-        const src = audioCtx.createBufferSource(); src.buffer = state.wavBuffers[t]; src.connect(dest); src.start(time); return;
+        const src = audioCtx.createBufferSource();
+        src.buffer = state.wavBuffers[t];
+        const tone = (state.trackTone && state.trackTone[t]) || { pitch: 1 };
+        src.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3, Number(tone.pitch) || 1)), time);
+        src.connect(getTrackDest(t, dest));
+        src.start(time);
+        return;
       }
-      triggerVoice(getTrackVoices()[t], t, time, dest);
+      triggerVoice(getTrackVoices()[t], t, time, getTrackDest(t, dest));
 
     }
 
