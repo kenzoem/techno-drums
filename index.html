@@ -1028,7 +1028,8 @@ function pushUndo() {
       }
 }
 
-    function trigger(t, time) {
+    /* DRUM_FX_VEL_V1 */
+    function trigger(t, time, fx) {
       if (state.muted[t]) return;
       const dest = recorder ? recDest : audioCtx.destination;
       if (state.wavBuffers[t]) {
@@ -1036,11 +1037,29 @@ function pushUndo() {
         src.buffer = state.wavBuffers[t];
         const tone = (state.trackTone && state.trackTone[t]) || { pitch: 1 };
         src.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3, Number(tone.pitch) || 1)), time);
-        src.connect(getTrackDest(t, dest));
+        const __baseDest = getTrackDest(t, dest);
+        const __vel = (fx && typeof fx.vel === 'number') ? fx.vel : 1;
+        let __out = __baseDest;
+        if (Math.abs(__vel - 1) > 0.001 && audioCtx.createGain) {
+          const __g = audioCtx.createGain();
+          __g.gain.setValueAtTime(Math.max(0.0001, __vel), time);
+          __g.connect(__baseDest);
+          __out = __g;
+        }
+        src.connect(__out);
         src.start(time);
         return;
       }
-      triggerVoice(getTrackVoices()[t], t, time, getTrackDest(t, dest));
+      const __baseDest = getTrackDest(t, dest);
+      const __vel = (fx && typeof fx.vel === 'number') ? fx.vel : 1;
+      let __out = __baseDest;
+      if (Math.abs(__vel - 1) > 0.001 && audioCtx.createGain) {
+        const __g = audioCtx.createGain();
+        __g.gain.setValueAtTime(Math.max(0.0001, __vel), time);
+        __g.connect(__baseDest);
+        __out = __g;
+      }
+      triggerVoice(getTrackVoices()[t], t, time, __out);
 
     }
 
@@ -1050,12 +1069,48 @@ function pushUndo() {
       state.planeFlash = Math.min(1, state.planeFlash + 0.55 * strength);
     }
 
+    
+    /* DRUM_FX_REGISTRY_V1 */
+    const DRUM_FX = {
+      timingMs:  { label: 'HUM',  min: 0, max: 24,   step: 1,    def: 0,   kickScale: 0.25 },
+      velocity:  { label: 'VEL',  min: 0, max: 0.6,  step: 0.02, def: 0,   kickScale: 0.5  },
+      gateScale: { label: 'GATE', min: 0.4, max: 1.4, step: 0.05, def: 1.0, kickScale: 1.0  },
+    };
+    window.__drumFxState = window.__drumFxState || Object.fromEntries(
+      Object.entries(DRUM_FX).map(([k, v]) => [k, v.def])
+    );
+    window.__drumFxExtra = window.__drumFxExtra || {};
+    /* DRUM_FX_BYPASS_V1 */
+    window.__drumFxEnabled = window.__drumFxEnabled ?? true;
+    window.__drumFxStats = window.__drumFxStats || { calls: 0, maxJitterMs: 0, lastJitterMs: 0 };
+    function evalDrumFx(trackIdx, baseTime) {
+      const fx = window.__drumFxState || {};
+      const now = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx.currentTime : baseTime;
+      const kScale = trackIdx === 0 ? 0.25 : 1.0;
+      const humSec = ((Number(fx.timingMs) || 0) / 1000) * kScale;
+      const jitter = (Math.random() * 2 - 1) * humSec;
+      const velAmt = (Number(fx.velocity) || 0) * (trackIdx === 0 ? 0.5 : 1.0);
+      const vel = Math.max(0.15, Math.min(1.25, 1 + (Math.random() * 2 - 1) * velAmt));
+      const gate = Math.max(0.2, Math.min(2.0, Number(fx.gateScale) || 1.0));
+      const stats = window.__drumFxStats;
+      stats.calls++;
+      if (!window.__drumFxEnabled) {
+        stats.lastJitterMs = 0;
+        return { when: baseTime, vel: 1, gate: 1 };
+      }
+      const when = Math.max(now, baseTime + jitter);
+      const jitterMs = (when - baseTime) * 1000;
+      stats.lastJitterMs = jitterMs;
+      stats.maxJitterMs = Math.max(stats.maxJitterMs, Math.abs(jitterMs));
+      return { when, vel, gate };
+    }
+
     function scheduler() {
       if (!state.playing || !audioCtx) return;
       const lookahead = 0.12, stepSec = 60 / state.bpm / 4;
       while (nextNoteTime < audioCtx.currentTime + lookahead) {
         const step = schedStep % state.steps, hits = [];
-        for (let t = 0; t < 4; t++) if (state.banks[state.bank][t][step]) { trigger(t, nextNoteTime); hits.push(t); }
+        for (let t = 0; t < 4; t++) if (state.banks[state.bank][t][step]) { const __fx = evalDrumFx(t, nextNoteTime); trigger(t, __fx.when, __fx); hits.push(t); }
         visualQueue.push({ time: nextNoteTime, step, hits });
         nextNoteTime += stepSec; schedStep++;
       }
@@ -2100,6 +2155,66 @@ gctx.restore();
     host.appendChild(btn);
   }
 })();
+</script>
+<script>
+    /* DRUM_FX_UI_V1 */
+    (function mountDrumFxBar() {
+      if (document.getElementById('drumFxBar')) return;
+      const anchor = document.getElementById('trackList') || document.body.firstElementChild;
+      if (!anchor || !anchor.parentNode) return;
+      const bar = document.createElement('div');
+      bar.id = 'drumFxBar';
+      bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 10px;margin:6px 0;border:1px solid rgba(255,255,255,.14);border-radius:8px;font:12px/1.2 monospace;background:rgba(0,0,0,.25)';
+      const title = document.createElement('span');
+      title.textContent = 'DRUM FX';
+      title.style.opacity = '.75';
+      bar.appendChild(title);
+      Object.entries(DRUM_FX).forEach(([key, cfg]) => {
+        const wrap = document.createElement('label');
+        wrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px';
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.min = cfg.min; input.max = cfg.max; input.step = cfg.step;
+        input.value = window.__drumFxState[key];
+        input.style.width = '72px';
+        const val = document.createElement('span');
+        val.textContent = Number(input.value).toFixed(cfg.step < 1 ? 2 : 0);
+        input.addEventListener('input', () => {
+          const v = Number(input.value);
+          window.__drumFxState[key] = v;
+          val.textContent = v.toFixed(cfg.step < 1 ? 2 : 0);
+        });
+        wrap.append(cfg.label, input, val);
+        bar.appendChild(wrap);
+      });
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.textContent = 'RST';
+      reset.style.cssText = 'padding:2px 6px;cursor:pointer';
+      reset.addEventListener('click', () => {
+        Object.entries(DRUM_FX).forEach(([key, cfg]) => { window.__drumFxState[key] = cfg.def; }); window.__drumFxStats = { calls: 0, maxJitterMs: 0, lastJitterMs: 0 };
+        bar.remove();
+        mountDrumFxBar();
+      });
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      const syncToggle = () => { toggle.textContent = window.__drumFxEnabled ? 'ON' : 'OFF'; };
+      syncToggle();
+      toggle.style.cssText = 'padding:2px 8px;cursor:pointer';
+      toggle.addEventListener('click', () => {
+        window.__drumFxEnabled = !window.__drumFxEnabled;
+        syncToggle();
+      });
+      const stat = document.createElement('span');
+      stat.style.opacity = '.75';
+      stat.textContent = 'hit:0 max:0.0ms';
+      setInterval(() => {
+        const s = window.__drumFxStats || { calls: 0, maxJitterMs: 0 };
+        stat.textContent = `hit:${s.calls} max:${s.maxJitterMs.toFixed(1)}ms`;
+      }, 250);
+      bar.append(toggle, reset, stat);
+      anchor.parentNode.insertBefore(bar, anchor);
+    })();
 </script>
 </body>
 </html>
