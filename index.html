@@ -436,6 +436,7 @@ async function initPresetLoader() {
   if (!sel.value && presetCatalog.has('Init / Genesis')) {
     sel.value = 'Init / Genesis';
     state.tonePresetName = 'Init / Genesis';
+    applyPresetByName('Init / Genesis');
   }
 }
 
