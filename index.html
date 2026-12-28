@@ -209,10 +209,10 @@
       undoStack: [],
       muted: [false, false, false, false],
       trackTone: [
-        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
-        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
-        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
-        { vol: 1.0, pan: 0.0, pitch: 1.0, decay: 1.0, filter: 16000 },
+        { vol: 1.05, pan:  0.00, pitch: 1.00, decay: 1.00, filter:  7500, _tag: 'kick_909' },
+        { vol: 0.96, pan: -0.22, pitch: 1.00, decay: 1.00, filter: 11000, _tag: 'snare_909' },
+        { vol: 0.78, pan:  0.25, pitch: 1.12, decay: 0.70, filter: 16500, _tag: 'hat_closed' },
+        { vol: 0.90, pan:  0.14, pitch: 1.02, decay: 0.85, filter:  8500, _tag: 'rim_wood' },
       ],
       handCover: 0.0,
       wavBuffers: [null, null, null, null],
@@ -261,9 +261,14 @@ function resizePresetRows(pat, steps) {
   const tracks = 4;
   const out = [];
   for (let t = 0; t < tracks; t++) {
-    const src = (Array.isArray(pat) && Array.isArray(pat[t])) ? pat[t] : [];
+    const raw = Array.isArray(pat) ? pat[t] : null;
+    const src = (Array.isArray(raw) || typeof raw === 'string') ? raw : [];
     const row = [];
-    for (let s = 0; s < steps; s++) row.push(src[s] ? 1 : 0);
+    for (let s = 0; s < steps; s++) {
+      const v = src[s];
+      const on = (v === true || (typeof v === 'number' && v > 0) || (typeof v === 'string' && v !== '0' && v !== '.' && v.trim() !== '')) ? 1 : 0;
+      row.push(on);
+    }
     out.push(row);
   }
   return out;
@@ -317,7 +322,11 @@ function applyTonePresetForBeat(name) {
     state.trackTone = Array.from({ length: 4 }, () => ({ ...TONE_PRESETS.flat, _tag: 'flat' }));
   } else {
     const preset = typeof presetCatalog !== 'undefined' && presetCatalog.get(name);
-    const voices = (preset && Array.isArray(preset.voices)) ? preset.voices : [];
+    const voices = (preset && Array.isArray(preset.voices) && preset.voices.length === 4)
+      ? preset.voices
+      : ((Array.isArray(window.__trackVoices) && window.__trackVoices.length === 4)
+          ? window.__trackVoices
+          : (typeof DEFAULT_VOICES !== 'undefined' ? DEFAULT_VOICES : []));
     const base = Array.from({ length: 4 }, (_, t) => {
       const v = voices[t];
       const hasDef = !!(v && VOICE_TONE_DEFAULTS[v]);
@@ -347,12 +356,33 @@ function applyTonePresetForBeat(name) {
 function applyPresetByName(name) {
   const preset = presetCatalog.get(name);
   if (!preset) return;
+  if (Array.isArray(preset.voices) && preset.voices.length === 4) {
+    window.__trackVoices = [...preset.voices];
+  } else if (typeof DEFAULT_VOICES !== 'undefined') {
+    window.__trackVoices = [...DEFAULT_VOICES];
+  }
   applyTonePresetForBeat(name);
   pushUndo();
   const meter = Math.max(4, Math.min(32, Number(preset.meter) || 16));
   state.steps = meter;
   state.banks[state.bank] = resizePresetRows(preset.pat, meter);
-  if (Array.isArray(preset.voices) && preset.voices.length === 4) { window.__trackVoices = [...preset.voices]; }
+  /* SCORE_VEL_PRESET_V1 */
+  window.__scoreVelLevels = {};
+  if (Array.isArray(preset.vel)) {
+    preset.vel.forEach((row, t) => {
+      if (typeof row === 'string') {
+        for (let i = 0; i < row.length; i++) {
+          const lv = Number(row[i]);
+          if (lv === 1 || lv === 2) window.__scoreVelLevels[`${t}:${i}`] = lv;
+        }
+      } else if (Array.isArray(row)) {
+        row.forEach((v, i) => {
+          const lv = Number(v);
+          if (lv === 1 || lv === 2) window.__scoreVelLevels[`${t}:${i}`] = lv;
+        });
+      }
+    });
+  }
   const stepSel = document.getElementById('stepCount');
   if (stepSel) {
     if (![...stepSel.options].some(o => Number(o.value) === meter)) {
@@ -392,7 +422,7 @@ async function initPresetLoader() {
     const names = Object.keys(items);
     if (!names.length) continue;
     const og = document.createElement('optgroup');
-    og.label = cat.category || 'Preset';
+    og.label = cat.label || cat.category || 'Preset';
     for (const name of names) {
       presetCatalog.set(name, items[name]);
       const opt = document.createElement('option');
@@ -403,12 +433,26 @@ async function initPresetLoader() {
     sel.appendChild(og);
   }
   sel.onchange = e => applyPresetByName(e.target.value);
+  if (!sel.value && presetCatalog.has('Init / Genesis')) {
+    sel.value = 'Init / Genesis';
+    state.tonePresetName = 'Init / Genesis';
+  }
 }
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initPresetLoader, { once: true });
 } else {
   initPresetLoader();
+  /* SCORE_VEL_INIT_FALLBACK_V1 */
+  if (!window.__scoreVelInitialized) {
+    window.__scoreVelInitialized = true;
+    window.__scoreVelLevels = Object.assign({
+      "0:0": 1, "0:8": 1,
+      "1:4": 1, "1:12": 1,
+      "2:6": 2, "2:10": 2, "2:13": 2, "2:14": 1,
+      "3:7": 2, "3:11": 2
+    }, window.__scoreVelLevels || {});
+  }
 }
 
 // VOICE_PRESETS_V1
@@ -1028,8 +1072,16 @@ function pushUndo() {
       }
 }
 
+    /* SCORE_VEL_V1 */
+    const SCORE_VEL_TABLE = [1.0, 1.25, 0.55]; // 0:Norm, 1:Accent, 2:Ghost
+    window.__scoreVelLevels = window.__scoreVelLevels || {};
+    function getScoreVelGain(trackIdx, stepIdx) {
+      const lv = Number(window.__scoreVelLevels[`${trackIdx}:${stepIdx}`] || 0);
+      return SCORE_VEL_TABLE[lv] ?? 1.0;
+    }
     /* DRUM_FX_VEL_V1 */
-    function trigger(t, time, fx) {
+    function trigger(t, time, fx, stepIdx) {
+      const __curStepIdx = stepIdx;
       if (state.muted[t]) return;
       const dest = recorder ? recDest : audioCtx.destination;
       if (state.wavBuffers[t]) {
@@ -1038,7 +1090,7 @@ function pushUndo() {
         const tone = (state.trackTone && state.trackTone[t]) || { pitch: 1 };
         src.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3, Number(tone.pitch) || 1)), time);
         const __baseDest = getTrackDest(t, dest);
-        const __vel = (fx && typeof fx.vel === 'number') ? fx.vel : 1;
+        const __fxVel = (fx && typeof fx.vel === 'number') ? fx.vel : 1; const __scoreVel = (typeof __curStepIdx === 'number') ? getScoreVelGain(t, __curStepIdx) : 1; const __vel = __fxVel * __scoreVel;
         let __out = __baseDest;
         if (Math.abs(__vel - 1) > 0.001 && audioCtx.createGain) {
           const __g = audioCtx.createGain();
@@ -1051,7 +1103,7 @@ function pushUndo() {
         return;
       }
       const __baseDest = getTrackDest(t, dest);
-      const __vel = (fx && typeof fx.vel === 'number') ? fx.vel : 1;
+      const __fxVel = (fx && typeof fx.vel === 'number') ? fx.vel : 1; const __scoreVel = (typeof __curStepIdx === 'number') ? getScoreVelGain(t, __curStepIdx) : 1; const __vel = __fxVel * __scoreVel;
       let __out = __baseDest;
       if (Math.abs(__vel - 1) > 0.001 && audioCtx.createGain) {
         const __g = audioCtx.createGain();
@@ -1110,7 +1162,7 @@ function pushUndo() {
       const lookahead = 0.12, stepSec = 60 / state.bpm / 4;
       while (nextNoteTime < audioCtx.currentTime + lookahead) {
         const step = schedStep % state.steps, hits = [];
-        for (let t = 0; t < 4; t++) if (state.banks[state.bank][t][step]) { const __fx = evalDrumFx(t, nextNoteTime); trigger(t, __fx.when, __fx); hits.push(t); }
+        for (let t = 0; t < 4; t++) if (state.banks[state.bank][t][step]) { const __fx = evalDrumFx(t, nextNoteTime); trigger(t, __fx.when, __fx, step); hits.push(t); }
         visualQueue.push({ time: nextNoteTime, step, hits });
         nextNoteTime += stepSec; schedStep++;
       }
