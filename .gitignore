@@ -1,3 +1,8 @@
 ﻿*.bak
 _bak_*/
 index.merged.html
+.tmp_bak/
+.private_notes/
+IDEAS.md
+neta.py
+*.bak_*
