@@ -618,7 +618,8 @@ function triggerVoice(voiceId, t, time, dest) {
     osc.frequency.exponentialRampToValueAtTime(fEnd, time + dur * 0.58);
     gain.gain.setValueAtTime(0.0008, time);
     gain.gain.linearRampToValueAtTime(id === 'kick_sub' ? 0.54 : 0.48, time + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      gain.gain.setValueAtTime(0, (time + dur) + 0.004);
     osc.connect(shaper); shaper.connect(gain); gain.connect(dest);
     osc.start(time); osc.stop(time + dur + 0.02);
     return;
@@ -642,7 +643,8 @@ function triggerVoice(voiceId, t, time, dest) {
     const dur = id === 'snare_tight' ? 0.09 : (isClap ? 0.22 : 0.16);
     nGain.gain.setValueAtTime(0.0005, time);
     nGain.gain.linearRampToValueAtTime(isClap ? 0.28 : 0.24, time + 0.002);
-    nGain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      nGain.gain.setValueAtTime(0, (time + dur) + 0.004);
     ns.connect(flt); flt.connect(nGain); nGain.connect(dest); ns.start(time); ns.stop(time + dur + 0.02);
     return;
   }
@@ -655,7 +657,8 @@ function triggerVoice(voiceId, t, time, dest) {
     const dur = isOpen ? 0.24 : 0.055;
     nGain.gain.setValueAtTime(0.0005, time);
     nGain.gain.linearRampToValueAtTime(isOpen ? 0.16 : 0.14, time + 0.002);
-    nGain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      nGain.gain.setValueAtTime(0, (time + dur) + 0.004);
     ns.connect(flt); flt.connect(nGain); nGain.connect(dest); ns.start(time); ns.stop(time + dur + 0.02);
     return;
   }
@@ -672,7 +675,8 @@ function triggerVoice(voiceId, t, time, dest) {
   modG.gain.exponentialRampToValueAtTime(1, time + dur * 0.65);
   g.gain.setValueAtTime(0.0005, time);
   g.gain.linearRampToValueAtTime(0.18, time + 0.003);
-  g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+  g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      g.gain.setValueAtTime(0, (time + dur) + 0.004);
   mod.connect(modG); modG.connect(osc.frequency); osc.connect(g); g.connect(dest);
   osc.start(time); mod.start(time); osc.stop(time + dur + 0.02); mod.stop(time + dur + 0.02);
 }
@@ -883,8 +887,9 @@ function pushUndo() {
         editDrag.longTimer = setTimeout(() => {
           if (!editDrag || editDrag.movedPx > 10) return;
           editDrag.triggeredFocus = true;
-          setFocusTrack(state.focusTrack === editDrag.t ? -1 : editDrag.t);
-        }, 420);
+            editDrag.kind = 'edge';
+            if (!editDrag.edgeUndoPushed) { pushUndo(); editDrag.edgeUndoPushed = true; }
+        }, 260);
       }
     });
 
@@ -1112,6 +1117,15 @@ function pushUndo() {
         __g.connect(__baseDest);
         __out = __g;
       }
+        /* KICK_LPF_V1 */
+        if (t === 0 && audioCtx && audioCtx.createBiquadFilter) {
+          const __lpf = audioCtx.createBiquadFilter();
+          __lpf.type = 'lowpass';
+          __lpf.frequency.setValueAtTime(280, time);
+          __lpf.Q.setValueAtTime(0.7, time);
+          __lpf.connect(__out);
+          __out = __lpf;
+        }
       triggerVoice(getTrackVoices()[t], t, time, __out);
 
     }
@@ -1119,7 +1133,7 @@ function pushUndo() {
     function pushHitEffects(t, s, strength = 1.0) {
       state.pulses[t][s] = Math.max(state.pulses[t][s], strength);
       if (t === 0 && !state.muted[0]) state.kickEnergy = Math.min(1.35, state.kickEnergy + 1.15 * strength);
-      state.planeFlash = Math.min(1, state.planeFlash + 0.55 * strength);
+      state.planeFlash = Math.min(0.45, state.planeFlash + 0.22 * strength);
     }
 
     
@@ -1204,7 +1218,7 @@ function pushUndo() {
       function ringAtZ(z) {
         const persp = depthPersp(z);
         const waveEnvelope = Math.pow(z, 1.85) * (1 - Math.pow(1 - z, 3.0) * 0.35);
-        const waveAmp = waveEnvelope * size * 0.085 * waveAmt * b;
+        const waveAmp = waveEnvelope * size * 0.048 * waveAmt * b;
         const waveX = Math.sin(beatPhase * Math.PI * 0.5 - z * 4.2) * waveAmp;
         const waveY = Math.cos(beatPhase * Math.PI * 0.4 - z * 3.1) * waveAmp * 0.55;
         const scale = (0.14 + 0.86 * persp) * maxScale;
@@ -1221,8 +1235,8 @@ function pushUndo() {
         const k = Math.max(0.75, scaleFactor);
         const w1 = nowMs * 0.24 + stepIdx * 2.1 + trackIdx * 1.3;
         const w2 = nowMs * 0.31 + stepIdx * 1.7 + trackIdx * 0.9;
-        const dr = Math.sin(w1) * size * 0.024 * p * k;
-        const dAng = Math.cos(w2) * 0.065 * p;
+        const dr = Math.sin(w1) * size * 0.020 * p * k;
+        const dAng = Math.cos(w2) * 0.018 * p;
         const jx = Math.sin(w1 * 1.3) * 6.5 * p * k;
         const jy = Math.cos(w2 * 1.3) * 6.5 * p * k;
         const pop = 1 + p * 0.72;
@@ -1242,20 +1256,25 @@ function pushUndo() {
         } else {
           isPassed = true;
           const outT = Math.min(1, Math.abs(offset) / behindSpan);
+          const blend0 = Math.min(1, Math.abs(offset) / 0.85);
+          const rm0 = ringAtZ(0);
           const persp = 1 + Math.pow(outT, 1.15) * 0.78;
-          scale = (1 - b) * maxScale + b * persp * maxScale;
+          const targetScale = (1 - b) * maxScale + b * persp * maxScale;
+          scale = rm0.scale * (1 - blend0) + targetScale * blend0;
           const pullX = (c0X - vpX) * outT * 0.52 * b;
           const pullY = (c0Y - vpY) * outT * 0.52 * b;
-          cx = c0X + pullX;
-          cy = c0Y + pullY;
+          const targetCx = c0X + pullX;
+          const targetCy = c0Y + pullY;
+          cx = rm0.cx * (1 - blend0) + targetCx * blend0;
+          cy = rm0.cy * (1 - blend0) + targetCy * blend0;
           alpha = (1 - b) + b * Math.pow(1 - outT, 0.42) * 0.82;
           depthScale = 1.0 + outT * 0.22;
         }
 
         const nearFade = Math.exp(-Math.abs(offset) * 0.65);
         const vib = noteVib(trackIdx, stepIdx, pulse * nearFade, false, 0.55 + 0.45 * depthScale);
-        const rr = outerR * rNorm * scale + vib.dr * 0.35;
-        const finalAng = ang + vib.dAng * 0.5;
+        const rr = outerR * rNorm * scale + vib.dr * 0.22;
+        const finalAng = ang + vib.dAng * 0.04;
         const trackRatio = trackIdx === 0 ? 1.18 : 0.92;
         const symR = dotBase * trackRatio * ((1 - b) + b * depthScale);
 
@@ -1285,29 +1304,27 @@ function pushUndo() {
       if (tStyle !== 'off' && b > 0.01) {
         const bpmSpin = beatPhase * Math.PI * 0.25;
         if (tStyle === 'ribs' || tStyle === 'helix') {
-          for (let k = ringCount; k >= 1; k--) {
-            const rm = samples[ringCount - k];
-            const rot = tStyle === 'helix' ? (1 - rm.z) * 0.65 + bpmSpin : 0;
-            const ringAlpha = (0.02 + 0.24 * rm.fade) * b;
-            ctx.save();
-            ctx.translate(rm.cx, rm.cy);
-            ctx.rotate(rot);
-            ctx.strokeStyle = `rgba(92,164,184,${ringAlpha})`;
-            ctx.lineWidth = Math.max(0.7, 1.6 * rm.fade);
-            ctx.beginPath(); ctx.arc(0, 0, rm.rRing, 0, Math.PI * 2); ctx.stroke();
-            if (tStyle === 'helix') {
-              ctx.setLineDash([6, 10]);
-              ctx.beginPath(); ctx.arc(0, 0, rm.rRing * 0.96, 0, Math.PI * 2); ctx.stroke();
+            for (let k = ringCount; k >= 1; k--) {
+              if (k % 2 === 1 && k !== ringCount) continue;
+              const rm = samples[ringCount - k];
+              const isOuter = k === ringCount;
+              const rot = tStyle === 'helix' ? (1 - rm.z) * 0.65 + bpmSpin : 0;
+              const ringAlpha = (isOuter ? 0.18 : 0.04 * rm.fade) * b * (state.playing ? 1 : 0.45);
+              ctx.save();
+              ctx.translate(rm.cx, rm.cy);
+              ctx.rotate(rot);
+              ctx.strokeStyle = `rgba(92,164,184,${ringAlpha})`;
+              ctx.lineWidth = isOuter ? 1.8 : Math.max(0.6, 1.0 * rm.fade);
+              ctx.beginPath(); ctx.arc(0, 0, rm.rRing, 0, Math.PI * 2); ctx.stroke();
+              ctx.restore();
             }
-            ctx.restore();
-          }
         } else if (tStyle === 'slab') {
           for (let k = 1; k <= 3; k++) {
             const z = k / 5.5;
             const rm = ringAtZ(z);
             const fade = Math.pow(1 - z, 1.6);
             ctx.save();
-            ctx.strokeStyle = `rgba(56,242,210,${0.18 * fade * b})`;
+            ctx.strokeStyle = `rgba(56,242,210,${(state.playing ? 0.14 : 0.04) * fade * b})`;
             ctx.lineWidth = 2.2 * fade;
             ctx.beginPath(); ctx.arc(rm.cx, rm.cy, rm.rRing, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
@@ -1340,6 +1357,42 @@ function pushUndo() {
         }
       }
 
+        /* ROOTFIX_PLANES_START */
+        if (b > 0.05) {
+          const basePhaseModPlane = ((phase % steps) + steps) % steps;
+          const planes = new Map();
+          for (let t = 0; t < 4; t++) {
+            if (state.muted && state.muted[t]) continue;
+            for (let s = 0; s < steps; s++) {
+              if (!pat[t][s]) continue;
+              for (let lap = -1; lap <= 2; lap++) {
+                const offset = (s + lap * steps) - basePhaseModPlane;
+                if (offset < -2.2 || offset > aheadSpan) continue;
+                const z = offset / aheadSpan;
+                const key = Math.round(z * 20);
+                const pulse = (state.pulses && state.pulses[t] && state.pulses[t][s]) || 0;
+                planes.set(key, Math.max(planes.get(key) || 0, pulse, 0.2));
+              }
+            }
+          }
+          ctx.save();
+          for (const [key, strength] of planes.entries()) {
+            const z = key / 20;
+            const rm = ringAtZ(Math.max(0, Math.min(1, z)));
+            const spawnFade = z > 0 ? Math.min(1, (1 - z) * 3.5) * Math.pow(1 - Math.min(1, z), 1.4) : 1;
+            const passFade = z < 0 ? Math.max(0, 1 + z / 0.16) : 1;
+            const alpha = (0.05 + strength * 0.14) * spawnFade * passFade * b;
+            if (alpha < 0.01) continue;
+            const scalePass = z < 0 ? 1 + Math.abs(z) * 1.4 : 1;
+            ctx.strokeStyle = `rgba(186,216,240,${alpha.toFixed(3)})`;
+            ctx.lineWidth = (0.9 + strength * 1.1) * b;
+            ctx.beginPath();
+            ctx.arc(rm.cx, rm.cy, rm.rRing * scalePass, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        /* ROOTFIX_PLANES_END */
       // 2. 各トラックのノート＆接続線（振動を頂点座標に反映済み）
       const basePhaseMod = ((phase % steps) + steps) % steps;
       for (let t = 0; t < 4; t++) {
@@ -1378,6 +1431,9 @@ function pushUndo() {
         const baseStrokeW = t === 0 ? 5.6 : 4.0;
         const strokeW = baseStrokeW * ((1 - b) + b * 0.85);
 
+        ctx.save();
+        ctx.strokeStyle = TRACK_COLORS[t];
+        ctx.lineCap = 'round';
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], bPt = pts[i + 1];
           if (a.offset > aheadSpan && bPt.offset > aheadSpan) continue;
@@ -1385,28 +1441,95 @@ function pushUndo() {
             ? Math.max(0.18, 1 - Math.abs(a.offset) / behindSpan)
             : Math.pow(1 - Math.min(1, Math.max(0, a.offset) / aheadSpan), 1.35);
           const maxP = Math.max(a.pulse, bPt.pulse);
-          const edgeBoost = (!a.isPassed && maxP > 0.03) ? 1 + maxP * 0.95 : 1;
+          const edgeBoost = (!a.isPassed && maxP > 0.03) ? 1 + maxP * (t === 0 ? 0.55 : 0.35) : 1;
           const segAlpha = Math.min(a.alpha, bPt.alpha) * zFade * (t === 0 ? 0.94 : 0.82);
           if (segAlpha < 0.03) continue;
-          ctx.save();
-          ctx.strokeStyle = TRACK_COLORS[t];
           ctx.globalAlpha = segAlpha;
           ctx.lineWidth = Math.max(1.5, strokeW * (0.48 + 0.52 * zFade) * edgeBoost);
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(bPt.x, bPt.y); ctx.stroke();
-          ctx.restore();
         }
+        ctx.restore();
+
+        /* NOTE_SPHERE_START */
+        ctx.save();
+        const baseCol = state.muted[t] ? '#2b313a' : TRACK_COLORS[t];
+        state._sphereCache = state._sphereCache || new Map();
+        const getSphereSprite = (col, isHot, isMuted) => {
+          const key = `${col}|${isHot ? 1 : 0}|${isMuted ? 1 : 0}`;
+          let c = state._sphereCache.get(key);
+          if (c) return c;
+          const sz = 64;
+          c = document.createElement('canvas');
+          c.width = sz; c.height = sz;
+          const gctx = c.getContext('2d');
+          const r = sz * 0.44;
+          const cx = sz * 0.5, cy = sz * 0.5;
+          const grad = gctx.createRadialGradient(
+            cx - r * 0.34, cy - r * 0.36, r * 0.08,
+            cx, cy, r
+          );
+          if (isMuted) {
+            grad.addColorStop(0, '#5a6370');
+            grad.addColorStop(0.55, '#2b313a');
+            grad.addColorStop(1, '#0d1015');
+          } else {
+            grad.addColorStop(0, isHot ? '#ffffff' : '#eef6ff');
+            grad.addColorStop(0.24, col);
+            grad.addColorStop(0.78, col);
+            grad.addColorStop(1, '#090c10');
+          }
+          gctx.fillStyle = grad;
+          gctx.beginPath();
+          gctx.arc(cx, cy, r, 0, Math.PI * 2);
+          gctx.fill();
+
+          // subtle specular dot
+          gctx.fillStyle = isHot ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.42)';
+          gctx.beginPath();
+          gctx.arc(cx - r * 0.32, cy - r * 0.34, r * (isHot ? 0.19 : 0.13), 0, Math.PI * 2);
+          gctx.fill();
+
+          // rim accent on hot hit
+          if (isHot && !isMuted) {
+            gctx.strokeStyle = PLAYHEAD_COLOR;
+            gctx.lineWidth = 3.2;
+            gctx.beginPath();
+            gctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+            gctx.stroke();
+          }
+          if (state._sphereCache.size > 64) state._sphereCache.clear();
+          state._sphereCache.set(key, c);
+          return c;
+        };
 
         for (const p of pts) {
           if (p.offset > aheadSpan || p.alpha < 0.04) continue;
           const rDot = p.symR * p.pop;
-          ctx.save();
+          const hot = !p.isPassed && p.pulse > 0.12;
           ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = state.muted[t] ? '#2b313a' : TRACK_COLORS[t];
-          ctx.strokeStyle = (!p.isPassed && p.pulse > 0.12) ? PLAYHEAD_COLOR : '#090b0e';
-          ctx.lineWidth = (!p.isPassed && p.pulse > 0.12) ? 3.0 : 2.2;
-          ctx.beginPath(); ctx.arc(p.x, p.y, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.restore();
+          if (b > 0.12) {
+            const sprite = getSphereSprite(baseCol, hot, !!state.muted[t]);
+            const drawR = rDot * (1.0 + 0.22 * b);
+            ctx.drawImage(sprite, p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
+            if (b < 0.65) {
+              const flatA = (0.65 - b) / 0.53;
+              ctx.save();
+              ctx.globalAlpha = p.alpha * flatA * 0.5;
+              ctx.fillStyle = baseCol;
+              ctx.strokeStyle = hot ? PLAYHEAD_COLOR : '#090b0e';
+              ctx.lineWidth = hot ? 3.0 : 2.2;
+              ctx.beginPath(); ctx.arc(p.x, p.y, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.restore();
+            }
+          } else {
+            ctx.fillStyle = baseCol;
+            ctx.strokeStyle = hot ? PLAYHEAD_COLOR : '#090b0e';
+            ctx.lineWidth = hot ? 3.0 : 2.2;
+            ctx.beginPath(); ctx.arc(p.x, p.y, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
         }
+        ctx.restore();
+        /* NOTE_SPHERE_END */
       }
 
       // 3. 再生面（Z=0）：2D同式のハロー・外周目盛り・番号・同心円・針・二重波紋
@@ -1414,23 +1537,45 @@ function pushUndo() {
       ctx.translate(c0X, c0Y);
 
       if (state.kickEnergy > 0.01) {
-        const g = ctx.createRadialGradient(0, 0, outerR * maxScale * 0.78, 0, 0, outerR * maxScale * 1.24);
-        g.addColorStop(0, 'rgba(224,72,54,0)');
-        g.addColorStop(0.75, `rgba(224,72,54,${Math.min(0.32, state.kickEnergy * 0.28)})`);
-        g.addColorStop(1, 'rgba(224,72,54,0)');
+        const rInner = Math.round(outerR * maxScale * 0.78);
+        const rOuter = Math.round(outerR * maxScale * 1.24);
+        const alphaQ = Math.min(0.38, Math.round(state.kickEnergy * 34) / 100);
+        const key = `${rInner}:${rOuter}:${alphaQ}`;
+        ctx.save();
+        const outerR0 = outerR * maxScale;
+        const kickBoost = Math.min(1, state.kickEnergy || 0);
+        ctx.strokeStyle = `rgba(224,72,54,${0.28 + kickBoost * 0.68})`;
+        ctx.lineWidth = 1.6 + kickBoost * 3.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR0 * (1 + kickBoost * 0.025), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        state._haloCache = state._haloCache || {};
+        let g = state._haloCache[key];
+        if (!g) {
+          g = ctx.createRadialGradient(0, 0, rInner, 0, 0, rOuter);
+          g.addColorStop(0, 'rgba(224,72,54,0)');
+          g.addColorStop(0.75, `rgba(224,72,54,${alphaQ})`);
+          g.addColorStop(1, 'rgba(224,72,54,0)');
+          if (Object.keys(state._haloCache).length > 16) state._haloCache = {};
+          state._haloCache[key] = g;
+        }
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(0, 0, outerR * maxScale * 1.24, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, rOuter, 0, Math.PI * 2); ctx.fill();
       }
 
-      for (let t = 0; t < 4; t++) {
-        const isKick = t === 0;
-        const rr = outerR * radii[t] * maxScale + (isKick ? kickPulse * 0.45 : 0);
-        ctx.strokeStyle = isKick
-          ? `rgba(224,72,54,${0.42 + state.kickEnergy * 0.55})`
-          : 'rgba(230,235,242,0.16)';
-        ctx.lineWidth = isKick ? 2.4 + state.kickEnergy * 4.2 : 1.2;
-        ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
-      }
+        for (let t = 0; t < 4; t++) {
+          const isKick = t === 0;
+          if (!isKick && b > 0.05) continue;
+          const fade2D = isKick ? 1 : Math.max(0, 1 - b * 2.5);
+          const rr = outerR * radii[t] * maxScale + (isKick ? kickPulse * 0.45 : 0);
+          ctx.strokeStyle = isKick
+            ? `rgba(224,72,54,${0.42 + state.kickEnergy * 0.55})`
+            : `rgba(230,235,242,${0.14 * fade2D})`;
+          ctx.lineWidth = isKick ? (2.0 + state.kickEnergy * 4.2) : 1.0;
+          ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+        }
 
       const pAng = (phase / steps) * Math.PI * 2 - Math.PI / 2;
       drawIndicator(ctx, outerR * maxScale, pAng, state.playheadSpeed, state.playheadTrail, state.playing);
@@ -1582,8 +1727,27 @@ function pushUndo() {
           stepChanged = true;
         }
         if (stepChanged && typeof syncPlayheadUI === 'function') syncPlayheadUI();
+        const curBpm = state.bpm || 120;
+        const stepRate = curBpm / 15; // 16分音符/秒 (bpm/60 * 4)
         const elapsedInStep = Math.max(0, (audioCtx.currentTime - (nextNoteTime - stepSec)) + stepSec);
-        phase = (state.currentStep + Math.min(1, (elapsedInStep % stepSec) / stepSec)) % steps;
+        const rawFrac = Math.min(1, (elapsedInStep % stepSec) / stepSec);
+        const targetPhase = (state.currentStep + rawFrac) % steps;
+        const expectedStep = dt * stepRate;
+        let nextPhase = targetPhase;
+        if (typeof state._smoothPhase === 'number' && state._wasPlaying) {
+          const pred = (state._smoothPhase + expectedStep) % steps;
+          let err = targetPhase - pred;
+          while (err > steps * 0.5) err -= steps;
+          while (err < -steps * 0.5) err += steps;
+          if (Math.abs(err) < 1.5) {
+            const blend = 1 - Math.exp(-dt * 42);
+            nextPhase = (pred + err * blend) % steps;
+            if (nextPhase < 0) nextPhase += steps;
+          }
+        }
+        state._smoothPhase = nextPhase;
+        state._wasPlaying = true;
+        phase = nextPhase;
         state.playheadAngle = (phase / steps) * Math.PI * 2 - Math.PI / 2;
         const targetOmega = (Math.PI * 2) / steps / stepSec;
         state.playheadSpeed += (targetOmega - state.playheadSpeed) * Math.min(1, dt * 18);
@@ -1655,7 +1819,7 @@ function pushUndo() {
           }
         }
 
-        if (state.halfSelected) {
+        if (state.halfSelected && state.blend3D <= 0.05) {
           const { t, s } = state.halfSelected, ang = (s / steps) * Math.PI * 2 - Math.PI / 2, rr = outerR * radii[t];
           const gx = Math.cos(ang) * rr, gy = Math.sin(ang) * rr;
           ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = PLAYHEAD_COLOR; ctx.lineWidth = 2;
@@ -1663,7 +1827,7 @@ function pushUndo() {
           ctx.setLineDash([]); ctx.fillStyle = 'rgba(56, 242, 210, 0.25)';
           ctx.beginPath(); ctx.arc(gx, gy, size * 0.019, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         }
-        if (state.snapCandidate) {
+        if (state.snapCandidate && state.blend3D <= 0.05) {
           const { t, s } = state.snapCandidate, ang = (s / steps) * Math.PI * 2 - Math.PI / 2, rr = outerR * radii[t];
           ctx.save(); ctx.strokeStyle = PLAYHEAD_COLOR; ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.arc(Math.cos(ang) * rr, Math.sin(ang) * rr, size * 0.034, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -1791,6 +1955,7 @@ function pushUndo() {
           gctx.setTransform(1, 0, 0, 1, 0, 0);
           gctx.fillStyle = 'rgba(8, 12, 18, 0.78)';
           gctx.fillRect(baseX - 6, baseY - maxH - 12, panelW, maxH + 18);
+          gctx.restore();
           const grad = gctx.createLinearGradient(0, baseY - maxH, 0, baseY);
           grad.addColorStop(0.0, '#ef4444');
           grad.addColorStop(0.3, '#f59e0b');
@@ -1828,6 +1993,32 @@ function pushUndo() {
           gctx.fillStyle = gr < -6 ? '#f59e0b' : '#38bdf8';
           gctx.fillText(`GR ${gr.toFixed(1)}dB`, baseX + panelW - 68, baseY - maxH - 16);
           gctx.restore();
+      /* DBG_HUD_V1 */
+      if (!window.__tdDbgTick) {
+        const on = new URLSearchParams(location.search).get('dbg') === '1';
+        if (!on) { window.__tdDbgTick = () => {}; }
+        else {
+          const el = document.createElement('div');
+          el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;background:rgba(0,0,0,.78);color:#e2e8f0;font:11px/1.35 monospace;padding:4px 7px;border-radius:4px;pointer-events:none';
+          document.body.appendChild(el);
+          let last = 0, frames = 0, maxDt = 0, acc = 0, fast = 0;
+          window.__tdDbgTick = (now) => {
+            const t = (typeof now === 'number' && now > 0) ? now : performance.now();
+            if (last) {
+              const dt = t - last;
+              if (dt < 8) fast++;
+              if (dt > maxDt) maxDt = dt;
+              acc += dt; frames++;
+              if (acc >= 1000) {
+                el.textContent = `fps:${frames} max:${maxDt.toFixed(0)}ms fast:${fast}`;
+                frames = 0; maxDt = 0; acc = 0; fast = 0;
+              }
+            }
+            last = t;
+          };
+        }
+      }
+      window.__tdDbgTick(performance.now());
       requestAnimationFrame(drawFrame);
     }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "techno-drums-20261229-014338";
+const CACHE_NAME = "techno-drums-20270101-154111";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./presets.json"];
 
 self.addEventListener("install", event => {
